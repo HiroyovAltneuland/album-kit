@@ -24,7 +24,7 @@ async function environment(root){
 }
 function prepare(root,config){
  project.check(config);const result=plan(config);
- const files=new Set([...result.scenes.map(s=>s.image),...result.music.map(m=>m.file),result.logo,result.qrImage].filter(Boolean));
+ const files=new Set([...result.scenes.map(s=>s.image),...result.music.map(m=>m.file),result.logo,result.qrImage,result.endCover].filter(Boolean));
  for(const file of files){const full=project.local(root,file);if(!fs.existsSync(full)||!fs.statSync(full).isFile())throw Error('素材が見つかりません: '+file);if(!/\.(png|jpe?g|webp|gif|avif|mp3|wav|ogg|m4a|aac|flac)$/i.test(file)||/^album-kit\//i.test(file))throw Error('非対応の素材です: '+file);}
  return result;
 }

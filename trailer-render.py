@@ -17,7 +17,9 @@ def main():
   p=(root/value).resolve()
   if not p.is_relative_to(root) or not p.is_file():raise ValueError('素材が見つからないか、作品フォルダ外です: '+value)
   return p
- def font(size):return ImageFont.truetype(font_path,size)
+ serif_candidates=['C:/Windows/Fonts/yumin.ttf','/System/Library/Fonts/ヒラギノ明朝 ProN.ttc']
+ display_path=next((p for p in serif_candidates if pathlib.Path(p).is_file()),font_path) if plan.get('font','mincho')=='mincho' and not os.environ.get('ALBUM_TRAILER_FONT') else font_path
+ def font(size,display=False):return ImageFont.truetype(display_path if display else font_path,size)
  def wrap(text,face,width):
   result=[]
   for paragraph in text.split('\n'):
@@ -27,9 +29,9 @@ def main():
     line+=char
    result.append(line)
   return result
- def fit_text(draw,text,xy,width,height,size=58,fill='#f6f7ef'):
+ def fit_text(draw,text,xy,width,height,size=58,fill='#f6f7ef',display=False):
   while True:
-   face=font(size);lines=wrap(text,face,width);leading=round(size*1.55)
+   face=font(size,display);lines=wrap(text,face,width);leading=round(size*1.55)
    if len(lines)*leading<=height or size<=22:break
    size-=2
   if len(lines)*leading>height:raise ValueError('文字が多すぎます。紹介文や作品名を短くしてください')
@@ -43,10 +45,11 @@ def main():
   for y in range(1080):draw.line((0,y,1920,y),fill=(7,23,29,int(230*max(0,(y/1080-.22)/.78)**1.2)))
   if scene['ending']:
    draw.rectangle((0,0,1920,1080),fill=(7,23,29,210))
-   cover=ImageOps.contain(rgba_image(scene['image']),(650,650),method=Image.Resampling.LANCZOS);layer.alpha_composite(cover,(100+(650-cover.width)//2,185+(650-cover.height)//2));draw=ImageDraw.Draw(layer)
+   cover=ImageOps.contain(rgba_image(plan.get('endCover') or scene['image']),(650,650),method=Image.Resampling.LANCZOS);layer.alpha_composite(cover,(100+(650-cover.width)//2,185+(650-cover.height)//2));draw=ImageDraw.Draw(layer)
    fit_text(draw,plan['catalogNumber'],(842,125),900,65,40,fill='#bce9df')
    draw.text((842,218),'SCENARIO ALBUM',font=font(27),fill='#bce9df')
-   fit_text(draw,plan['title'],(835,300),950,335,80)
+   fit_text(draw,plan['title'],(835,300),950,245 if plan.get('subtitle') else 335,80,display=True)
+   if plan.get('subtitle'):fit_text(draw,plan['subtitle'],(842,570),950,70,30,fill='#c3d8d6')
    draw.line((842,647,1500,647),fill='#81b7b3',width=2)
    fit_text(draw,plan['brand'],(842,680),690,95,30)
    draw.text((842,790),'全'+str(plan.get('trackCount',len(plan['music'])))+'曲',font=font(38),fill='#f6f7ef')
@@ -58,8 +61,10 @@ def main():
    if qr:
     box=Image.new('RGBA',(246,246),'white');qr=ImageOps.contain(qr,(246,246),method=Image.Resampling.NEAREST);box.alpha_composite(qr,((246-qr.width)//2,(246-qr.height)//2));layer.alpha_composite(box,(1578,744))
   else:
+   if scene.get('kicker'):fit_text(draw,scene['kicker'],(94,560),1650,60,30,fill='#bce9df')
    draw.line((94,626,166,626),fill='#bce9df',width=3)
-   fit_text(draw,scene['text'],(90,665),1650,345)
+   fit_text(draw,scene['text'],(90,665),1650,345,display=True)
+   if plan.get('caption'):fit_text(draw,plan['caption'],(88,50),1740,60,24,fill='#e6efeb')
   if plan.get('logo'):
    logo=ImageOps.contain(rgba_image(plan['logo']),(240,120),method=Image.Resampling.LANCZOS);logo.putalpha(logo.getchannel('A').point(lambda a:round(a*.32)))
    layer.alpha_composite(logo,(1578,555) if scene['ending'] else (1584,912))

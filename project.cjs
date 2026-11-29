@@ -47,7 +47,7 @@ function assets(config, includeTrailer=false) {
   const add = value => { if(value) paths.add(value); };
   add(config.cover);
   add(config.ogp?.image);
-  if(includeTrailer){add(config.trailer?.logo);add(config.trailer?.qrImage);}
+  if(includeTrailer){add(config.trailer?.logo);add(config.trailer?.qrImage);add(config.trailer?.endCover);}
   for (const track of config.tracks) add((config.audioBase || '')+track.file);
   for (const chapter of config.chapters) {
     add(chapter.image);

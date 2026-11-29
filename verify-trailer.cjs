@@ -9,9 +9,14 @@ async function main(){
  assert.deepEqual(timed.scenes.map(s=>s.end-s.start),[2,4,4]);
  assert.throws(()=>plan({...config,trailer:{...config.trailer,duration:5,endDuration:5}}),/合計/);
  assert.throws(()=>plan({...config,trailer:{...config.trailer,scenes:[{chapter:0,text:'bad',duration:-1}]}}));
+ const custom=plan({...config,trailer:{...config.trailer,crossfade:1.5,endChapter:1,endCover:'image/morning.png',caption:'注記',scenes:[{chapter:0,text:'紹介',kicker:'補助'}]}});
+ assert.equal(custom.crossfade,1.5);assert.equal(custom.endCover,'image/morning.png');assert.equal(custom.scenes.at(-1).image,'image/evening.png');assert.equal(custom.caption,'注記');assert.equal(custom.scenes[0].kicker,'補助');
+ assert.throws(()=>plan({...config,trailer:{...config.trailer,endCover:'../secret.png'}}));
+ assert.throws(()=>plan({...config,trailer:{...config.trailer,crossfade:100}}));
  for(const change of [{duration:NaN},{duration:0},{resolution:'8k'},{logo:'../x.png'},{qrImage:'https://example.com/x.png'},{scenes:[{chapter:999,text:'x'}]},{music:[{track:0,start:-1}]},{music:[{track:999,start:0}]}])assert.throws(()=>plan({...config,trailer:{...config.trailer,...change}}));
  remap(config,'chapter',0,1);assert.equal(config.trailer.scenes[0].chapter,1);remap(config,'chapter',1,null);assert.equal(config.trailer.scenes[0].chapter,-2);assert.throws(()=>plan(config));
  remap(config,'track',0,1);assert.equal(config.trailer.music[0].track,1);
+ config.trailer.endChapter=1;remap(config,'chapter',1,0);assert.equal(config.trailer.endChapter,0);
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'album-kit-trailer-'));let server;
  try{
   const source=structuredClone(sample);source.trailer={...defaults(source),duration:5,resolution:'720p',catalogNumber:'TEST-001',scenes:[{chapter:0,text:'日本語の紹介文\nQRコードも自動で配置します。'}],music:[{track:0,start:0}]};source.ogp={url:'https://example.com/album/'};
