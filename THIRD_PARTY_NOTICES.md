@@ -10,3 +10,14 @@ The MIT License applies to the system. It does not grant rights to albums, recor
 - The Teal preset records four hexadecimal color values with a link to their [Color Hunt reference](https://colorhunt.co/palette/222831393e4600adb5eeeeee). Color Hunt's website, images, logo, code and database are not bundled. The other presets are original combinations.
 
 The initial license review checked imports and distribution files. Adding third-party code, fonts or assets later requires reviewing their licenses separately.
+
+## Optional trailer renderer
+
+Album Kit's own trailer planner, renderer and UI are MIT licensed. Optional packages are installed separately using trailer-requirements.txt. No Python packages, FFmpeg binaries or fonts are redistributed in this repository or sample ZIP.
+
+- [Pillow](https://pillow.readthedocs.io/en/stable/about.html): HPND / MIT-CMU; see its installed license.
+- [imageio-ffmpeg](https://github.com/imageio/imageio-ffmpeg/blob/main/LICENSE): BSD-2-Clause for the wrapper. Platform wheels include a separately licensed FFmpeg executable.
+- [python-qrcode](https://github.com/lincolnloop/python-qrcode/blob/main/LICENSE): BSD. Dependencies keep their own licenses.
+- [FFmpeg](https://ffmpeg.org/legal.html): LGPL-2.1-or-later, with GPL applying to builds that enable GPL components such as libx264. Do not treat its binaries as MIT or redistribute an installed environment as part of Album Kit without meeting its applicable terms.
+
+Generated videos do not contain these software binaries. Rights to input recordings, artwork, logos and fonts remain separate. Fonts are read from the user's OS or an explicitly configured local font file.

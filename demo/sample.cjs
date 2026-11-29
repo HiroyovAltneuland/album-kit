@@ -26,5 +26,6 @@ const config={id:'album-kit-sample',title:'波間のノート',brand:'Album Kit 
  {act:'01',title:'朝の海',image:'image/morning.png',pages:[{speaker:'',text:'窓を開けると、潮の香りがした。',bgm:'morning.wav'},{speaker:'旅人',text:'今日は、遠回りをして帰ろう。',bgm:'morning.wav'},{speaker:'',text:'波の音を、しばらく聴いていた。',bgm:'morning.wav'}]},
  {act:'02',title:'夕暮れと余白',image:'image/evening.png',pages:[{speaker:'',text:'日が沈むころ、音楽は違う色に聴こえた。',bgm:'evening.wav'},{speaker:'',text:'目を閉じて、今日の景色を思い出す。',bgm:'evening.wav',backgroundColor:'#000000',transition:'fade',transitionDuration:800},{speaker:'',text:'灯りがひとつ、海辺の道にともった。',bgm:'evening.wav',transition:'fade',transitionDuration:800}]}
 ]};
+config.trailer={...require('../trailer.js').defaults(config),duration:15};
 function assets(){return new Map([['image/morning.png',png(0)],['image/evening.png',png(1)],['mp3/morning.wav',wav(0)],['mp3/evening.wav',wav(1)]]);}
 module.exports={config,assets};

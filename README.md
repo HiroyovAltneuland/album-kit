@@ -6,6 +6,8 @@
 
 A dependency-free music album editor, story reader and static-site builder. Runs locally without an LLM or API keys. MIT licensed.
 
+**告知動画にも対応**：作品データから、章画像・楽曲・テロップ・型番・ロゴ・QR付きのトレーラーを生成できます。[使い方と任意の動画環境](TRAILER.md)
+
 ## ブラウザで試す
 
 - [サンプルと制作室デモ](https://hiroyovaltneuland.github.io/album-kit/)
@@ -82,3 +84,10 @@ npm test
 システムと独自ドキュメントは [MIT](LICENSE)。生成した公開用サイトにもライセンス文を同梱します。作品の音源・画像・原稿等にMITが自動適用されることはありません。出典は [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) にまとめています。
 
 `.ks` 原稿の配置、TyranoScript風の記法、対応タグと取り込み方法は [制作手順の .ks 原稿](WORKFLOW.md#ks-原稿を使う場合) を参照してください。
+
+## 告知動画・UI確認
+
+制作室の「06 トレーラー」で、作品名・公開URL・章画像・楽曲からLLM不要の告知動画を生成できます。型番・ロゴ・QR、テロップ、使用曲の開始位置も設定できます。動画生成のみPython 3.10以上と任意の依存環境が必要です。通常の編集・閲覧は従来どおりNode.jsだけで使えます。
+
+- [トレーラーの制作手順](TRAILER.md)
+- [確認用プロジェクト生成とUIレビュースキル](QA.md)

@@ -40,8 +40,10 @@ async function main(){
   const saved=unzip(await(await nativeFetch(downloads[0])).arrayBuffer()),published=unzip(await(await nativeFetch(downloads[1])).arrayBuffer());
   assert(saved.has('album.project.json'));assert(saved.has('album-kit/studio.cjs'));assert(published.has(first.path));assert(!published.has('album.project.json'));assert(!published.has('album-kit/studio.cjs'));assert(published.has('index.html'));
   assert.equal(JSON.parse(saved.get('album.project.json').toString()).title,data.title);
+  assert(JSON.parse(saved.get('album.project.json').toString()).trailer);
   for(const files of [saved,published])assert(files.get('index.html').toString().includes('property="og:image" content="https://example.com/album/'+first.path+'"'));
   const serialized={window:{}};vm.runInNewContext(published.get('album.config.js').toString(),serialized);assert.equal(serialized.window.ALBUM_CONFIG.title,data.title);assert.equal(serialized.injected,undefined);
+  assert.equal(serialized.window.ALBUM_CONFIG.trailer,undefined);
   const invalid={...data,cover:'../private.png'};await assert.rejects(()=>adapter.request('/api/build',invalid),/不正/);
   for(const file of ['album.config.js','index.html','album-kit/player.js','album-kit/hidden.png','%2e%2e/private.png','%252e%252e/private.png','https://example.com/a.png','//example.com/a.png','image/../../a.png']){
    assert.throws(()=>adapter.assetURL(file));await assert.rejects(()=>adapter.request('/api/build',{...data,cover:file}),/不正/);

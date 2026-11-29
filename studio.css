@@ -100,3 +100,6 @@
   #preview-stage { min-height: 0; }
   #preview-stage:not(.mobile):not(.landscape) iframe { min-height: 0; }
 }
+
+/* Trailer configuration and generated local artifacts. */
+.trailer-actions{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}#trailer-progress{width:100%;height:8px;accent-color:var(--accent)}.trailer-storyboard,.trailer-video{display:block;width:100%;height:auto;margin:16px 0;border-radius:8px}#trailer-status{overflow-wrap:anywhere}#trailer-result a{display:inline-block;padding:12px}

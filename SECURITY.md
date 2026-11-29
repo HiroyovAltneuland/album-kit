@@ -31,3 +31,9 @@ GitHub Actionsは公式ActionのコミットSHAへ固定し、ビルドはconten
 対象はブラウザ版の編集・保存・ZIP生成・プレビュー、ローカルAPIと配信ワークフローです。公開ZIPの共有汚染や、通常の本文入力からコードを実行する経路は確認していません。素材パスの検証差、プレビューの隔離不足、ローカル配信のクロスサイト読み取り対策、配信Action参照を強化しました。攻撃文字列、生成JSのデータ保持、パス移動、制作コードの上書き拒否、ZIPのCRC／展開、共有ZIP不変、GETのみのネットワーク、ローカルAPI境界を自動テストしています。外部専門機関による侵入試験や、あらゆる入力の安全性の保証ではありません。
 
 References: [OWASP DOM XSS](https://cheatsheetseries.owasp.org/cheatsheets/DOM_based_XSS_Prevention_Cheat_Sheet.html), [MDN srcdoc](https://developer.mozilla.org/en-US/docs/Web/API/HTMLIFrameElement/srcdoc), [Node.js vm](https://nodejs.org/api/vm.html).
+
+## ローカルのトレーラー生成
+
+トレーラーは認証済みローカル制作室からだけ起動できます。画像・音源は作品内の相対パスとして検証し、外部URL・パストラバーサル・シンボリックリンク・任意コマンドを設定から実行しません。PythonとFFmpegはシェルを介さず固定の引数で呼び出します。公開URLはQRの文字列として使い、生成中にアクセスしません。初回の任意依存導入のみPyPIへの通信があります。
+
+生成は一度に1件で、独立したtrailersフォルダに出力します。元の制作データは自動保存しません。動画環境、生成物、ログはGitへ含めず、公開用サイトにも同梱しません。信頼できないプロジェクトのPython・起動スクリプトを実行しないでください。

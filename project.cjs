@@ -42,11 +42,12 @@ function save(root, config) {
   fs.writeFileSync(temp,JSON.stringify(config,null,2)+'\n',{flag:'w'});
   fs.renameSync(temp,target);
 }
-function assets(config) {
+function assets(config, includeTrailer=false) {
   const paths = new Set();
   const add = value => { if(value) paths.add(value); };
   add(config.cover);
   add(config.ogp?.image);
+  if(includeTrailer){add(config.trailer?.logo);add(config.trailer?.qrImage);}
   for (const track of config.tracks) add((config.audioBase || '')+track.file);
   for (const chapter of config.chapters) {
     add(chapter.image);
@@ -74,7 +75,8 @@ function build(root, config) {
   const html = renderHTML(fs.readFileSync(path.join(__dirname,'starter.html'),'utf8'),config);
   fs.writeFileSync(path.join(output,'index.html'),html);
   fs.copyFileSync(path.join(__dirname,'LICENSE'),path.join(output,'LICENSE'));
-  fs.writeFileSync(path.join(output,'album.config.js'),'window.ALBUM_CONFIG = '+JSON.stringify(config,null,2)+';\n');
+  const published={...config};delete published.trailer;
+  fs.writeFileSync(path.join(output,'album.config.js'),'window.ALBUM_CONFIG = '+JSON.stringify(published,null,2)+';\n');
   for (const file of files) {
     const destination = path.join(output,file);
     fs.mkdirSync(path.dirname(destination),{recursive:true});

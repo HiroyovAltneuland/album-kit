@@ -8,6 +8,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "test": "node verify-crop.cjs && node verify-player.cjs && node verify-studio.cjs && node verify-release.cjs && node verify-scenarios.cjs"
+    "test": "node verify-crop.cjs && node verify-player.cjs && node verify-studio.cjs && node verify-release.cjs && node verify-scenarios.cjs && node verify-fixture.cjs && node verify-trailer.cjs",
+    "test:trailer": "node verify-trailer.cjs"
   }
 }

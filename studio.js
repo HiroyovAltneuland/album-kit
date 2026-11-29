@@ -23,7 +23,7 @@ async function request(url, data, raw=false) {
   const result=await response.json();if(!response.ok)throw new Error(result.error || '操作できませんでした');return result;
 }
 function status(message,error=false){$('status').textContent=message;$('status').classList.toggle('error',error);}
-function changed(){dirty=true;for(const [page,node]of visualSummaries){node.textContent=visualSummary(page);node.title=node.textContent;}updateCompilePanel();$('save-state').textContent='未保存の変更';$('project-title').textContent=config.title || 'アルバム';clearTimeout(timer);timer=setTimeout(()=>preview(),700);}
+function changed(){dirty=true;if(typeof updateTrailerSummary==='function')updateTrailerSummary();for(const [page,node]of visualSummaries){node.textContent=visualSummary(page);node.title=node.textContent;}updateCompilePanel();$('save-state').textContent='未保存の変更';$('project-title').textContent=config.title || 'アルバム';clearTimeout(timer);timer=setTimeout(()=>preview(),700);}
 function element(tag,attrs={},text) {const node=document.createElement(tag);for(const [key,value]of Object.entries(attrs))node.setAttribute(key,value);if(text!==undefined)node.textContent=text;return node;}
 function button(label,action,attrs={}){const node=element('button',{type:'button',...attrs},label);node.onclick=action;return node;}
 function field(parent,label,value,set,{type='text',hint,options}={}) {
@@ -42,7 +42,8 @@ function imageField(parent,label,obj,key) {
   field(parent,label,obj[key],v=>obj[key]=v,{hint:'プロジェクト内の画像パス。ファイル選択で取り込めます'});
   parent.append(button('画像ファイルを選ぶ',()=>upload('image/png,image/jpeg,image/webp,image/gif,image/avif',result=>obj[key]=result.path)));
 }
-function move(items,index,step){const other=index+step;if(other<0 || other>=items.length)return;[items[index],items[other]]=[items[other],items[index]];changed();render();}
+function remapTrailer(items,index,other){if(!window.AlbumTrailer)return;if(items===config.chapters)window.AlbumTrailer.remap(config,'chapter',index,other);if(items===config.tracks)window.AlbumTrailer.remap(config,'track',index,other);}
+function move(items,index,step){const other=index+step;if(other<0 || other>=items.length)return;remapTrailer(items,index,other);[items[index],items[other]]=[items[other],items[index]];changed();render();}
 function actionIcon(kind,label,action,attrs={}) {
   const control=button('',action,{...attrs,class:'icon-action'+(attrs.class?' '+attrs.class:''),title:label,'aria-label':label});
   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
@@ -53,7 +54,7 @@ function actionIcon(kind,label,action,attrs={}) {
 }
 function heading(parent,title,items,index) {
   const row=element('div',{class:'row-head'});row.append(element('h3',{},title));const actions=element('div',{class:'row-actions'});
-  actions.append(actionIcon('up',title+'を上へ移動',()=>move(items,index,-1),{...(index===0?{disabled:''}:{})}),actionIcon('down',title+'を下へ移動',()=>move(items,index,1),{...(index===items.length-1?{disabled:''}:{})}),actionIcon('delete',title+'を削除',()=>{if(confirm(title+'を削除しますか？ 素材ファイルは残ります。')){items.splice(index,1);changed();render();}},{class:'remove'}));row.append(actions);parent.append(row);
+  actions.append(actionIcon('up',title+'を上へ移動',()=>move(items,index,-1),{...(index===0?{disabled:''}:{})}),actionIcon('down',title+'を下へ移動',()=>move(items,index,1),{...(index===items.length-1?{disabled:''}:{})}),actionIcon('delete',title+'を削除',()=>{if(confirm(title+'を削除しますか？ 素材ファイルは残ります。')){remapTrailer(items,index,null);items.splice(index,1);changed();render();}},{class:'remove'}));row.append(actions);parent.append(row);
 }
 function audioPath(result) {
   const base = config.audioBase || '';
@@ -218,6 +219,7 @@ function render() {
     field(root,'作品ID',config.id,v=>config.id=v,{hint:'英数字・ハイフン・アンダースコア。既読や表示設定を作品別に保存する識別子'});
     root.append(element('p',{class:'hint'},'保存先は album.project.json。元の .ks 原稿と album.config.js は保持します。保存した制作データを次回も読み込みます。'));
   }
+  if(tab==='trailer')renderTrailer(root);
 }
 async function preview(chapter,page) {
   if(!config || compiling)return;

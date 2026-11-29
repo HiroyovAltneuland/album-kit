@@ -7,6 +7,10 @@
 /dist/
 /releases/
 /_site/
+/trailers/
+/.trailer-venv/
+__pycache__/
+*.pyc
 **/album.project.json
 **/album.project.json.tmp
 **/album.config.js

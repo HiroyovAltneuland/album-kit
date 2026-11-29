@@ -6,7 +6,8 @@ const crypto = require('node:crypto');
 const {spawn} = require('node:child_process');
 const project = require('./project.cjs');
 const scenarios = require('./build-scenarios.cjs');
-const mime = {'.svg':'image/svg+xml','.ico':'image/x-icon','.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.gif':'image/gif','.avif':'image/avif','.mp3':'audio/mpeg','.wav':'audio/wav','.ogg':'audio/ogg','.m4a':'audio/mp4','.flac':'audio/flac','.aac':'audio/aac'};
+const trailer = require('./trailer.cjs');
+const mime = {'.jpg':'image/jpeg','.png':'image/png','.mp4':'video/mp4','.svg':'image/svg+xml','.ico':'image/x-icon','.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.gif':'image/gif','.avif':'image/avif','.mp3':'audio/mpeg','.wav':'audio/wav','.ogg':'audio/ogg','.m4a':'audio/mp4','.flac':'audio/flac','.aac':'audio/aac'};
 async function body(req,limit) {
   const chunks=[];let size=0;
   for await (const chunk of req) {size+=chunk.length;if(size>limit)throw new Error('ファイルが大きすぎます');chunks.push(chunk);}
@@ -25,6 +26,8 @@ function start(root, options={}) {
   const originalConfig=fs.existsSync(sourceConfigFile)?fs.readFileSync(sourceConfigFile,'utf8'):null;
   const token=crypto.randomBytes(24).toString('hex');
   let origin;
+  let trailerJob=null;
+  const trailerJobs=new Map();
   const server=http.createServer(async(req,res)=>{
     res.setHeader('Cross-Origin-Resource-Policy','same-origin');
     res.setHeader('Content-Security-Policy',"frame-ancestors 'self'");
@@ -37,6 +40,26 @@ function start(root, options={}) {
       if (url.pathname.startsWith('/api/')) {
         if(req.headers['x-album-token']!==token || (req.headers.origin && req.headers.origin!==origin))return json({error:'この制作画面から操作してください'},403);
         if(req.method==='GET' && url.pathname==='/api/project')return json({config:draft,root,scenarioCompile:scenarios.availability(root),startupError});
+        if(req.method==='GET' && url.pathname==='/api/trailer/environment')return json(await trailer.environment(root));
+        if(req.method==='GET' && url.pathname==='/api/trailer/status')return json(trailerJob?{id:trailerJob.id,state:trailerJob.state,progress:trailerJob.progress,message:trailerJob.message,folder:trailerJob.folder,mode:trailerJob.mode}:{state:'idle'});
+        if(req.method==='POST' && url.pathname==='/api/trailer/cancel'){
+          await body(req,1024);if(trailerJob?.state!=='running')return json({error:'実行中の生成はありません'},409);
+          trailerJob.state='cancelling';trailerJob.message='生成を中止しています';trailerJob.child.kill();return json({state:'cancelling'});
+        }
+        if(req.method==='POST' && url.pathname==='/api/trailer/start'){
+          if(trailerJob && ['starting','running','cancelling'].includes(trailerJob.state))return json({error:'トレーラー生成中です。完了後に再実行してください'},409);
+          const input=JSON.parse((await body(req,8*1024*1024)).toString());
+          if(!['storyboard','video'].includes(input.mode))throw Error('出力形式が不正です');
+          trailer.prepare(root,input.config);
+          trailerJob={state:'starting',progress:0,message:'動画環境を確認しています'};
+          try{
+            const env=await trailer.environment(root);if(!env.ready)throw Error(env.message);
+            const running=trailer.launch(root,input.config,input.mode,update=>Object.assign(trailerJob,update));
+            Object.assign(trailerJob,{id:running.id,folder:running.folder,state:'running',mode:input.mode,child:running.child});trailerJobs.set(running.id,running.folder);
+            running.done.then(()=>Object.assign(trailerJob,trailerJob.state==='cancelling'?{state:'cancelled',message:'生成を中止しました'}:{state:'complete',progress:100,message:'生成が完了しました'}),error=>Object.assign(trailerJob,trailerJob.state==='cancelling'?{state:'cancelled',message:'生成を中止しました'}:{state:'failed',message:error.message}));
+            return json({id:running.id,state:'running'});
+          }catch(error){Object.assign(trailerJob,{state:'failed',message:error.message});throw error;}
+        }
         if(req.method==='POST' && url.pathname==='/api/compile-scenarios') {
           await body(req,1024);
           const state=scenarios.availability(root);
@@ -80,7 +103,7 @@ function start(root, options={}) {
           if(!draft)return json({error:'先にシナリオをコンパイルしてください'},409);
           const config=JSON.parse((await body(req,8*1024*1024)).toString());project.check(config);
           // Validate paths before allowing them into the preview.
-          for(const file of project.assets(config))project.local(root,file);
+          for(const file of project.assets(config,true))project.local(root,file);
           draftChanged ||= JSON.stringify(config)!==baseline;
           draft=config;
           if(url.pathname==='/api/save'){project.save(root,config);return json({saved:true});}
@@ -105,13 +128,17 @@ function start(root, options={}) {
         res.writeHead(200,{'Content-Type':mime['.html']});return res.end(fs.readFileSync(path.join(__dirname,'starter.html')));
       }
       let file;
-      if(['/branding/favicon.svg','/branding/favicon.ico','/branding/apple-touch-icon.png'].includes(url.pathname)) {
+      if(url.pathname.startsWith('/trailer-output/')){
+        const parts=url.pathname.split('/');const folder=trailerJobs.get(parts[2]);
+        if(!folder||parts.length!==4||!['storyboard.jpg','trailer.mp4','plan.json'].includes(parts[3]))return json({error:'Not found'},404);
+        file=project.local(root,folder+'/'+parts[3]);
+      } else if(['/branding/favicon.svg','/branding/favicon.ico','/branding/apple-touch-icon.png'].includes(url.pathname)) {
         file=path.join(__dirname,url.pathname.slice(1));
       } else if(url.pathname.startsWith('/preview/album-kit/')) {
         const name=url.pathname.slice('/preview/album-kit/'.length);
         if(!project.runtime.includes(name))return json({error:'Not found'},404);
         file=path.join(__dirname,name);
-      } else if(['/studio.js','/studio.css','/crop-editor.js'].includes(url.pathname))file=path.join(__dirname,url.pathname.slice(1));
+      } else if(['/studio.js','/studio.css','/crop-editor.js','/trailer.js','/studio-trailer.js'].includes(url.pathname))file=path.join(__dirname,url.pathname.slice(1));
       else if(url.pathname.startsWith('/preview/')) {
         const value=decodeURIComponent(url.pathname.slice('/preview/'.length));
         if(!project.assets(draft).includes(value))return json({error:'Not found'},404);
@@ -130,6 +157,7 @@ function start(root, options={}) {
       if(req.method==='HEAD')return res.end();fs.createReadStream(file).on('error',()=>res.destroy()).pipe(res);
     }catch(error){if(!res.headersSent)json({error:error.message},400);else res.destroy();}
   });
+  server.on('close',()=>{if(trailerJob?.state==='running')trailerJob.child?.kill();});
   server.listen(options.port || 0,'127.0.0.1',()=>{
     origin='http://127.0.0.1:'+server.address().port;
     console.log('Album Kit Studio: '+origin+'\nProject: '+root+'\nClose this window or press Ctrl+C to stop.');

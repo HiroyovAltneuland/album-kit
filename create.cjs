@@ -10,7 +10,7 @@ function create(target) {
   fs.mkdirSync(destination, { recursive: true });
   fs.cpSync(__dirname, path.join(destination, 'album-kit'), { recursive: true, filter: source => {
     const relative = path.relative(__dirname, source);
-    return !relative.split(path.sep).some(part => ['.git','.github','_site','node_modules','.idea','.vscode','UI-REVIEW.md'].includes(part) || part.startsWith('.env') || /\.(pem|key)$/i.test(part));
+    return !relative.split(path.sep).some(part => ['.git','.github','_site','node_modules','.idea','.vscode','UI-REVIEW.md','.trailer-venv','trailers','__pycache__'].includes(part) || part.startsWith('.env') || /\.(pem|key|pyc)$/i.test(part));
   } });
   fs.mkdirSync(path.join(destination, 'mp3'));
   fs.mkdirSync(path.join(destination, 'image'));
@@ -19,7 +19,7 @@ function create(target) {
   const config = {id: 'album-' + require('node:crypto').randomUUID(), title:'New Album', brand:'Artist / New Album', description:'ここにアルバムの紹介を書きます。', theme:'ocean', font:'mincho', audioBase:'mp3/', imageBase:'image/', speakers:[], tracks:[], chapters:[{act:'01',title:'ライナーノーツ',pages:[{speaker:'',text:'ここに本文を書きます。',bgm:null}]}]};
   fs.writeFileSync(path.join(destination, 'album.config.js'), 'window.ALBUM_CONFIG = ' + JSON.stringify(config, null, 2) + ';\n');
   // Preserve executable permission when the generator runs on macOS/Linux.
-  if (process.platform !== 'win32') for (const name of ['create-album.command','open-studio.command']) fs.chmodSync(path.join(destination, 'album-kit', name), 0o755);
+  if (process.platform !== 'win32') for (const name of ['create-album.command','open-studio.command','setup-trailer.command']) fs.chmodSync(path.join(destination, 'album-kit', name), 0o755);
   console.log('Created: ' + destination + '\nOpen album-kit/open-studio.bat (Windows) or open-studio.command (Mac) to edit and build.');
 }
 
@@ -39,4 +39,5 @@ async function main() {
     create(target);
   }
 }
-main().catch(error => { console.error('\nError: ' + error.message); process.exitCode = 1; });
+module.exports={create};
+if(require.main===module)main().catch(error => { console.error('\nError: ' + error.message); process.exitCode = 1; });
