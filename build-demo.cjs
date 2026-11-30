@@ -18,6 +18,7 @@ function buildDemo(output=path.join(__dirname,'_site')){
  let html=fs.readFileSync(path.join(__dirname,'studio.html'),'utf8').replace('__ALBUM_TOKEN__','static-demo').replaceAll('href="/branding/','href="../assets/album-kit/branding/').replace('href="/studio.css"','href="../assets/album-kit/studio.css"').replace('<script src="/crop-editor.js" defer></script>','<script src="adapter.js" defer></script><script src="../assets/album-kit/setup.js" defer></script><script src="../assets/album-kit/zip.js" defer></script><script src="../assets/album-kit/crop-editor.js" defer></script>').replace('src="/studio-trailer.js"','src="../assets/album-kit/studio-trailer.js"').replace('src="/trailer.js"','src="../assets/album-kit/trailer.js"').replace('src="/studio.js"','src="../assets/album-kit/studio.js"');
  html=html.replace('<title>Album Kit — 制作室</title>','<title>Album Kit — 制作室を試す</title>');write('studio/index.html',html);
  write('index.html',fs.readFileSync(path.join(__dirname,'demo/index.html')));
+ write('backlog/index.html',fs.readFileSync(path.join(__dirname,'demo/backlog.html')));
  return {output,files:projectFiles.size};
 }
 module.exports={buildDemo,libraryFiles};
