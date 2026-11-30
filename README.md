@@ -12,6 +12,7 @@ A dependency-free music album editor, story reader and static-site builder. Runs
 
 - [サンプルと制作室デモ](https://hiroyovaltneuland.github.io/album-kit/)
 - [サンプル作品『波間のノート』](https://hiroyovaltneuland.github.io/album-kit/sample/)
+- [履歴（バックログ）の操作サンプル](https://hiroyovaltneuland.github.io/album-kit/backlog/)
 - [制作室を試す](https://hiroyovaltneuland.github.io/album-kit/studio/)
 - [サンプルプロジェクトZIP](https://hiroyovaltneuland.github.io/album-kit/album-kit-sample.zip)
 
@@ -47,6 +48,7 @@ node ../my-album/album-kit/studio.cjs
 
 - 楽曲の試聴、シーク、リピート、曲順編集
 - 章・ページ・話者・BGM・画像の編集とプレビュー
+- 章内の履歴（バックログ）：履歴ボタン、PCの上スクロール、スマホの画像0.5秒長押し。BGMを継続し、文字送りを一時停止して読み返せます
 - 章単位の折り畳み
 - 配色プリセット、独自カラー、OS内蔵フォントの切り替え
 - スマホ縦持ち・横持ちプレビュー

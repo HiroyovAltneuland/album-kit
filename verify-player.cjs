@@ -16,7 +16,7 @@ assert.equal(parseScenario('Artist\nNotes',['Artist'])[0].speaker,'Artist');
 assert.equal(parseScenario('[playbgm storage="song.mp3"]First[p][stopbgm]Second')[1].bgm,null);
 class Element {
  constructor(){this.children=[];this.style={setProperty(k,v){this[k]=v;}};this.classList={add(){},remove(){},toggle(){}};this.handlers={};this.open=false;}
- append(...children){this.children.push(...children);}addEventListener(k,f){this.handlers[k]=f;}click(){this.handlers.click?.();}setAttribute(k,v){(this.attributes ||= {})[k]=v;}getAttribute(k){return this.attributes?.[k] ?? null;}focus(){}showModal(){this.open=true;}close(){this.open=false;}
+ append(...children){this.children.push(...children);}replaceChildren(...children){this.children=children;}addEventListener(k,f){this.handlers[k]=f;}click(){this.handlers.click?.();}setAttribute(k,v){(this.attributes ||= {})[k]=v;}getAttribute(k){return this.attributes?.[k] ?? null;}focus(){}showModal(){this.open=true;}close(){this.open=false;}
  querySelectorAll(){return this.children.map(child=>child.children[1].children[2]);}
 }
 const nodes=new Map(),el=id=>{if(!nodes.has(id))nodes.set(id,new Element());return nodes.get(id);};
@@ -72,7 +72,7 @@ el('chapters').children[0].click();el('next').click();el('next').click();
 assert.equal(el('game').style['--scene-image'],'none');assert.equal(el('game').style['--scene-color'],'#000000');assert.equal(el('reading-area').hidden,false);assert.equal(el('message').textContent,'Dark');
 el('next').click();assert.equal(el('game').style['--scene-color'],'#ffffff');
 el('next').click();assert.equal(el('game').style['--scene-color'],'transparent');assert.equal(el('game').style['--scene-image'],'url("https://example.test/album/image/cover.png")');
-el('previous').click();assert.equal(el('game').style['--scene-color'],'#ffffff');
+el('history').click();assert.equal(el('history-dialog').open,true);el('history-close').click();assert.equal(el('game').style['--scene-color'],'transparent');
 console.log('PASS: color background tags, effect validation, immediate fallback, backward navigation and image restoration.');
 
 async function checkAnimations(){
@@ -94,6 +94,7 @@ async function checkAnimations(){
  vm.runInNewContext(fs.readFileSync(require.resolve('./player.js'),'utf8'),animatedContext);
  el('chapters').children[0].click();el('next').click();
  assert.equal(active.length,2);assert.equal(active[0].options.duration,800);assert.equal(el('game').style['--scene-color'],'#000000');
+ el('history').click();assert.equal(active.length,2);el('history-close').click();assert.equal(active.length,2,'History must not restart background transitions');
  // Rapid next cancels both overlays; an identical background creates no animation.
  el('next').click();assert.equal(active.length,2);assert.equal(removed,2);
  el('next').click();assert.equal(active.length,4);assert.equal(active[2].frames[0].opacity,0);assert.equal(el('game').style['--scene-color'],'#000000');
@@ -131,7 +132,45 @@ function checkTypewriter(){
  el('message').click();assert.equal(content(),'あ👨‍👩‍👧い');assert.equal(el('page-count').textContent,'1 / 2');assert.equal(pending.size,0);assert.equal(el('next').style.visibility,'visible');
  el('next').click();assert.equal(content(),'次');assert.equal(el('page-count').textContent,'2 / 2');
  while(pending.size)tick();assert.equal(content(),'次の本文');assert.equal(el('next').disabled,false);
- el('previous').click();assert.equal(content(),'あ');el('menu-button').click();assert.equal(pending.size,0);
+ el('chapters').children[0].click();assert.equal(content(),'あ');el('menu-button').click();assert.equal(pending.size,0);
  console.log('PASS: grapheme reveal, tap to complete without advancing, natural completion, page changes and timer cleanup.');
 }
-checkAnimations().then(checkTypewriter).catch(error=>{console.error(error);process.exitCode=1;});
+function checkHistory(){
+ nodes.clear();const pending=new Map(),handlers={},pageRoot={style:{overflow:'auto'}};let timerId=0;
+ const sample={...config,chapters:[{act:'01',title:'History',pages:[{speaker:'Artist',text:'あ👨‍👩‍👧い',bgm:'one.mp3'},{text:'次の本文',bgm:'one.mp3'}]}]};
+ const historyContext={...context,window:{ALBUM_CONFIG:sample},Intl,URLSearchParams,
+  document:{...context.document,documentElement:pageRoot,scrollingElement:{scrollTop:0},addEventListener(k,f){(handlers[k] ||= []).push(f);}},
+  setTimeout(fn,delay){pending.set(++timerId,{fn,delay});return timerId;},clearTimeout(id){pending.delete(id);}};
+ const emit=(kind,event={})=>{for(const fn of handlers[kind]||[])fn(event);};
+ const tick=()=>{const [id,{fn}]=pending.entries().next().value;pending.delete(id);fn();};
+ const text=()=>el('message').children.at(-1).textContent;
+ const log=()=>el('history-body').children.map(row=>row.children.at(-1).textContent);
+ vm.runInNewContext(fs.readFileSync(require.resolve('./player.js'),'utf8'),historyContext);
+ el('chapters').children[0].click();assert.equal(text(),'あ');audio.currentTime=17;
+ el('history').click();assert.equal(el('history-dialog').open,true);assert.deepEqual(log(),['あ']);assert.equal(pending.size,0);assert.equal(pageRoot.style.overflow,'hidden');
+ el('message').click();el('next').click();assert.equal(el('page-count').textContent,'1 / 2');assert.equal(audio.currentTime,17);
+ el('history-close').click();assert.equal(pageRoot.style.overflow,'auto');assert.equal(pending.size,1);tick();assert.equal(text(),'あ👨‍👩‍👧');
+ el('message').click();el('next').click();assert.equal(text(),'次');
+ emit('keydown',{code:'ArrowLeft',target:{tagName:'DIV'},preventDefault(){}});assert.equal(el('history-dialog').open,true);assert.deepEqual(log(),['あ👨‍👩‍👧い','次']);
+ el('history-dialog').handlers.contextmenu({preventDefault(){}});assert.equal(el('history-dialog').open,false);assert.equal(audio.currentTime,17);
+ el('message').click();
+ const target={closest(){return null;},scrollTop:0};let prevented=0;
+ const wheel=()=>el('reader').handlers.wheel({deltaY:-20,target,preventDefault(){prevented++;}});
+ historyContext.document.scrollingElement.scrollTop=20;wheel();assert.equal(prevented,0);
+ historyContext.document.scrollingElement.scrollTop=0;target.scrollTop=10;wheel();assert.equal(prevented,0);
+ target.scrollTop=0;wheel();assert.equal(prevented,1);assert.equal(el('history-dialog').open,true);el('history-close').click();
+ // Long press is 500ms and cancels on motion, a second finger or scroll.
+ const down=()=>el('reading-area').handlers.pointerdown({isPrimary:true,pointerType:'touch',clientX:10,clientY:10});
+ down();assert.equal([...pending.values()].at(-1).delay,500);emit('pointermove',{clientX:25,clientY:10});assert.equal(pending.size,0);
+ down();emit('pointerdown',{isPrimary:false});assert.equal(pending.size,0);
+ down();emit('scroll');assert.equal(pending.size,0);
+ down();emit('pointerup');assert.equal(pending.size,0);
+ down();tick();assert.equal(el('history-dialog').open,true);emit('pointerup');el('history-close').click();el('reading-area').click();assert.equal(el('page-count').textContent,'2 / 2');
+ el('menu-button').click();assert.equal(pending.size,0);assert.equal(pageRoot.style.overflow,'auto');
+ el('chapters').children[0].click();el('history').click();assert.deepEqual(log(),['あ']);el('history-close').click();el('menu-button').click();
+ // Exact-page preview must not disclose unvisited earlier pages.
+ nodes.clear();vm.runInNewContext(fs.readFileSync(require.resolve('./player.js'),'utf8'),{...historyContext,window:{ALBUM_CONFIG:sample,ALBUM_PREVIEW_LOCATION:{chapter:0,page:1}}});
+ el('history').click();assert.deepEqual(log(),['次']);el('history-dialog').handlers.cancel({preventDefault(){}});assert.equal(el('history-dialog').open,false);el('menu-button').click();
+ console.log('PASS: chapter-scoped read-only history, partial graphemes, pause/resume, BGM continuity, preview isolation, wheel boundaries, 500ms hold cancellation and release suppression.');
+}
+checkAnimations().then(()=>{checkTypewriter();checkHistory();}).catch(error=>{console.error(error);process.exitCode=1;});

@@ -200,13 +200,20 @@
       apply();run(1,0,duration).then(()=>{if(!finished)finishScene();}).catch(()=>{});
     }
   }
-  let textTimer = null, finishText = null;
+  let textTimer = null, finishText = null, resumeText = null, revealedText = '';
+  const history = new Map();
+  let backlogOpen = false, historyFocus = null, savedOverflow = '';
+  function rememberText() {
+    if (current < 0) return;
+    if ((history.get(page) || '').length <= revealedText.length) history.set(page, revealedText);
+  }
   function cancelText() {
     if (textTimer !== null) clearTimeout(textTimer);
-    textTimer = null; finishText = null;
+    textTimer = null; finishText = null; resumeText = null;
   }
   function showText(text) {
     cancelText();
+    revealedText = ''; rememberText();
     const message = $('message');
     $('next').style.visibility = 'hidden';
     $('next').disabled = true;
@@ -214,6 +221,7 @@
     // Reserve the full passage's layout so revealing text never moves the controls.
     if (typeof setTimeout !== 'function' || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches)) {
       message.textContent = text;
+      revealedText = text; rememberText();
       $('next').style.visibility = 'visible'; $('next').disabled = false;
       $('end-hint').style.visibility = 'visible';
       return;
@@ -228,16 +236,108 @@
     let count = 0;
     finishText = () => {
       cancelText(); message.setAttribute('aria-live','polite'); visible.textContent = text;
+      revealedText = text; rememberText();
       $('next').style.visibility = 'visible'; $('next').disabled = false;
       $('end-hint').style.visibility = 'visible';
     };
     const tick = () => {
+      if (backlogOpen) return;
       visible.textContent = letters.slice(0, ++count).join('');
+      revealedText = visible.textContent; rememberText();
       if (count >= letters.length) finishText();
       else textTimer = setTimeout(tick, 30);
     };
+    resumeText = tick;
     tick();
   }
+  function scrollHistory() { $('history-body').scrollTop = $('history-body').scrollHeight; }
+  function openHistory() {
+    if (current < 0 || backlogOpen || $('next-dialog').open) return;
+    cancelHold(); closeToolbar(); rememberText();
+    backlogOpen = true;
+    if (textTimer !== null) clearTimeout(textTimer);
+    textTimer = null;
+    historyFocus = document.activeElement;
+    $('history-chapter').textContent = chapters[current].act + '：' + chapters[current].title;
+    const body = $('history-body'); body.replaceChildren();
+    for (const [index, text] of [...history].sort((a,b)=>a[0]-b[0])) {
+      const item = chapters[current].pages[index], row = document.createElement('article');
+      row.className = 'history-entry' + (index === page ? ' is-current' : '');
+      const meta = document.createElement('div'); meta.className = 'history-meta';
+      const speaker = document.createElement('span'); speaker.textContent = item.speaker || '地の文';
+      const number = document.createElement('span'); number.className = 'history-page';
+      number.textContent = `${index + 1} / ${chapters[current].pages.length}`;
+      meta.append(speaker, number); row.append(meta);
+      if (index === page) {
+        const state = document.createElement('p'); state.className = 'history-state';
+        state.textContent = text.length < item.text.length ? '現在のページ・表示途中' : '現在のページ'; row.append(state);
+      }
+      const passage = document.createElement('p'); passage.className = 'history-text'; passage.textContent = text;
+      row.append(passage); body.append(row);
+    }
+    if (document.documentElement) {
+      savedOverflow = document.documentElement.style.overflow;
+      document.documentElement.style.overflow = 'hidden';
+    }
+    $('history-dialog').showModal(); scrollHistory(); $('history-close').focus();
+  }
+  function restoreHistory(resume = true) {
+    if (!backlogOpen) return;
+    backlogOpen = false;
+    if (document.documentElement) document.documentElement.style.overflow = savedOverflow;
+    if (resume) {
+      (historyFocus && typeof historyFocus.focus === 'function' ? historyFocus : $('history')).focus({preventScroll:true});
+      if (resumeText) textTimer = setTimeout(resumeText, 30);
+    }
+  }
+  function closeHistory(resume = true) {
+    restoreHistory(resume);
+    if ($('history-dialog').open) $('history-dialog').close();
+  }
+  $('history').addEventListener('click', openHistory);
+  $('history-close').addEventListener('click', () => closeHistory());
+  $('history-latest').addEventListener('click', scrollHistory);
+  $('history-dialog').addEventListener('cancel', event => { event.preventDefault(); closeHistory(); });
+  $('history-dialog').addEventListener('close', () => { if (!$('history-dialog').open) restoreHistory(); });
+  $('history-dialog').addEventListener('contextmenu', event => {
+    event.preventDefault();
+    if (event.pointerType !== 'touch' && Date.now() > suppressClickUntil) closeHistory();
+  });
+  // Keep ordinary scrolling available until the reader reaches its top edge.
+  $('reader').addEventListener('wheel', event => {
+    if (current < 0 || backlogOpen || event.ctrlKey || event.buttons || event.deltaY >= -1 ||
+        event.target.closest('button,input,select,textarea') || $('next-dialog').open) return;
+    if ((document.scrollingElement?.scrollTop || 0) > 1) return;
+    for (let node = event.target; node && node !== document; node = node.parentElement) {
+      if (node.scrollTop > 1) return;
+    }
+    event.preventDefault(); openHistory();
+  }, {passive:false});
+  let holdTimer = null, holdStart = null, heldOpen = false, suppressClickUntil = 0;
+  function cancelHold() {
+    if (holdTimer !== null) clearTimeout(holdTimer);
+    holdTimer = null; holdStart = null;
+  }
+  $('reading-area').addEventListener('pointerdown', event => {
+    cancelHold();
+    if (current < 0 || backlogOpen || event.isPrimary === false || !['touch','pen'].includes(event.pointerType)) return;
+    holdStart = {x:event.clientX,y:event.clientY};
+    holdTimer = setTimeout(() => {
+      heldOpen = true; suppressClickUntil = Date.now() + 900; openHistory();
+    }, 500);
+  });
+  document.addEventListener('pointerdown', event => { if (event.isPrimary === false) cancelHold(); });
+  document.addEventListener('pointermove', event => {
+    if (holdStart && Math.hypot(event.clientX-holdStart.x,event.clientY-holdStart.y)>10) cancelHold();
+  });
+  for (const kind of ['pointerup','pointercancel']) document.addEventListener(kind, () => {
+    cancelHold(); if (heldOpen) { suppressClickUntil = Date.now()+900; heldOpen = false; }
+  });
+  document.addEventListener('scroll', cancelHold, true);
+  if (typeof root.addEventListener === 'function') root.addEventListener('blur', cancelHold);
+  $('reading-area').addEventListener('contextmenu', event => {
+    if (event.pointerType === 'touch' || heldOpen || Date.now() < suppressClickUntil) event.preventDefault();
+  });
   function render() {
     const chapter = chapters[current], item = chapter.pages[page];
     const background = item.image ? (config.imageBase || '') + item.image : chapterImage(current);
@@ -257,12 +357,12 @@
     $('speaker').textContent = item.speaker;
     $('speaker').hidden = !item.speaker;
     showText(item.text);
-    $('previous').disabled = page === 0;
     $('progress-fill').style.width = ((page + 1) / chapter.pages.length * 100) + '%';
     $('end-hint').textContent = page === chapter.pages.length - 1 ? (current === chapters.length - 1 ? 'クリックでメニューへ' : 'クリックで読了') : '';
     playTrack(item.bgm);
   }
   function start(index, requestedPage = 0) {
+    closeHistory(false); cancelHold(); history.clear();
     closeToolbar();
     finishScene(); sceneKey = null;
     // Chapter entry is a musical cue, even when the previous track is identical.
@@ -272,6 +372,7 @@
     $('game').classList.add('playing'); render(); $('reader').setAttribute('tabindex','-1'); $('reader').focus();
   }
   function menu() {
+    closeHistory(false); cancelHold(); history.clear();
     cancelText();
     closeToolbar();
     finishScene(); sceneKey = null;
@@ -282,7 +383,7 @@
     $('chapters').querySelectorAll('.read-mark').forEach((mark, index) => mark.textContent = completed.includes(index) ? '読了' : '読む');
   }
   function next() {
-    if (current < 0 || $('next-dialog').open) return;
+    if (current < 0 || backlogOpen || Date.now() < suppressClickUntil || $('next-dialog').open) return;
     if (finishText) { finishText(); return; }
     if (page < chapters[current].pages.length - 1) { page++; render(); return; }
     if (!completed.includes(current)) completed.push(current);
@@ -295,7 +396,6 @@
   $('next').addEventListener('click', next);
   $('message').addEventListener('click', next);
   $('reading-area').addEventListener('click', next);
-  $('previous').addEventListener('click', () => { if (page > 0) { page--; render(); } });
   $('menu-button').addEventListener('click', menu);
   $('yes').addEventListener('click', () => { $('next-dialog').close(); start(current + 1); });
   $('no').addEventListener('click', () => { $('next-dialog').close(); menu(); });
@@ -313,8 +413,8 @@
     if (Number.isInteger(index) && chapters[index]) start(index, requestedPage);
   }
   document.addEventListener('keydown', event => {
-    if (current < 0 || $('next-dialog').open || /^(INPUT|BUTTON|SELECT|TEXTAREA)$/.test(event.target.tagName)) return;
+    if (current < 0 || backlogOpen || $('next-dialog').open || /^(INPUT|BUTTON|SELECT|TEXTAREA)$/.test(event.target.tagName)) return;
     if (event.code === 'Space' || event.code === 'Enter' || event.code === 'ArrowRight') { event.preventDefault(); next(); }
-    if (event.code === 'ArrowLeft' && page > 0) { page--; render(); }
+    if (event.code === 'ArrowLeft') { event.preventDefault(); openHistory(); }
   });
 })(typeof window !== 'undefined' ? window : globalThis);

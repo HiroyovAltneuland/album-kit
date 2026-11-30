@@ -7,6 +7,9 @@ async function main(){
  try{
   buildDemo(root);
   assert(fs.readFileSync(path.join(root,'index.html'),'utf8').includes('href="studio/"'));
+  const historyTrial=fs.readFileSync(path.join(root,'backlog/index.html'),'utf8');
+  assert(historyTrial.includes('../sample/album-kit/player.js'),'History trial must use the actual published player');
+  assert(!historyTrial.includes('BACKLOG_SAMPLE'),'No independent mock implementation in the published trial');
   const html=fs.readFileSync(path.join(root,'studio/index.html'),'utf8');assert(!/\b(?:src|href)="\//.test(html));assert(html.indexOf('adapter.js')<html.indexOf('/setup.js'));
   const files=unzip(fs.readFileSync(path.join(root,'album-kit-sample.zip')));
   assert(files.has('album-kit/studio.cjs'));assert(files.has('script/example.ks'));assert(![...files.keys()].some(f=>f.includes('.git')||f.startsWith('_site/')));
