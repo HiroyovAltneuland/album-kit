@@ -5,6 +5,18 @@ const {validate}=require('./setup.js');
 const {renderHTML}=require('./setup.js');
 const shared={id:'ogp',title:'Album',description:'Intro',tracks:[],chapters:[],cover:'image/cover.png',ogp:{url:'https://example.com/music/',title:'A "quote" <script>',description:'A&B',image:'image/share photo.jpg'}};
 const sharedHTML=renderHTML('<head><title>New Album</title></head>',shared);
+const analyticsConfig={...shared,analytics:{measurementId:'G-ABC1234567'}};
+for(const measurementId of ['G-ABC','G-ABC1234567\"><script>',7,null,'gtm-ABC1234567'])assert.throws(()=>validate({...shared,analytics:{measurementId}}),/GA4/);
+assert(!renderHTML('<head></head>',analyticsConfig).includes('googletagmanager'));
+assert(!renderHTML('<head></head>',shared,{analytics:true}).includes('googletagmanager'));
+const trackedHTML=renderHTML('<head></head>',analyticsConfig,{analytics:true});
+assert(trackedHTML.includes('G-ABC1234567'));
+const tagCode=trackedHTML.match(/<!-- album-kit:analytics -->\s*<script>([\s\S]*?)<\/script>/)[1];
+for(const [protocol,hostname,preview,studio,expected] of [['https:','example.com',false,false,1],['file:','',false,false,0],['http:','localhost',false,false,0],['http:','127.0.0.1',false,false,0],['http:','[::1]',false,false,0],['https:','example.com',true,false,0],['https:','example.com',false,true,0]]){
+ const requests=[],win={ALBUM_PREVIEW:preview,ALBUM_STUDIO:studio};let ready;
+ vm.runInNewContext(tagCode,{window:win,location:{protocol,hostname},document:{addEventListener(k,fn){ready=fn;},createElement(){return {};},head:{append(node){requests.push(node.src);}}}});ready();
+ assert.equal(requests.length,expected);if(expected){assert.equal(win.dataLayer[1][0],'config');win.AlbumAnalytics('album_chapter_start',{chapter_number:1});assert.equal(win.dataLayer[2][1],'album_chapter_start');}
+}
 assert(sharedHTML.includes('content="https://example.com/music/image/share%20photo.jpg"'));
 assert(sharedHTML.includes('content="A &quot;quote&quot; &lt;script&gt;"'));
 assert(sharedHTML.includes('content="A&amp;B"'));assert(sharedHTML.includes('summary_large_image'));

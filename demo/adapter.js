@@ -15,7 +15,7 @@ window.ALBUM_STUDIO=true;
   check(data);const entries=new Map(),manifest=await(await fetch(new URL('project-manifest.json',base))).json();
   const files=editable?manifest.files:['index.html','album-kit/base.css','album-kit/theme.css','album-kit/template.js','album-kit/setup.js','album-kit/player.js','album-kit/LICENSE'];
   for(const file of files)entries.set(file,await bytes(new URL(file,new URL('project/',base))));
-  entries.set('index.html',window.AlbumKit.renderHTML(new TextDecoder().decode(entries.get('index.html')),data));
+  entries.set('index.html',window.AlbumKit.renderHTML(new TextDecoder().decode(entries.get('index.html')),data,{analytics:!editable}));
   const exported=structuredClone(data);if(!editable)delete exported.trailer;
   entries.set('album.config.js','window.ALBUM_CONFIG = '+JSON.stringify(exported,null,2)+';\n');
   if(editable)entries.set('album.project.json',JSON.stringify(data,null,2)+'\n');

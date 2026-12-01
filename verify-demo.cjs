@@ -39,10 +39,14 @@ async function main(){
   const previewURL=previewContext.window.ALBUM_CONFIG.chapters[0].pages[0].image;
   assert(previewURL.startsWith('blob:'));assert.equal(await(await nativeFetch(previewURL)).text(),'image-fixture');URL.revokeObjectURL(previewURL);
   data.ogp={url:'https://example.com/album/',title:'Shared album',image:first.path};
+  data.analytics={measurementId:'G-ABC1234567'};
   await adapter.request('/api/preview',data);await adapter.request('/api/save',data);await adapter.request('/api/build',data);assert.equal(downloads.length,2);
   const saved=unzip(await(await nativeFetch(downloads[0])).arrayBuffer()),published=unzip(await(await nativeFetch(downloads[1])).arrayBuffer());
   assert(saved.has('album.project.json'));assert(saved.has('album-kit/studio.cjs'));assert(published.has(first.path));assert(!published.has('album.project.json'));assert(!published.has('album-kit/studio.cjs'));assert(published.has('index.html'));
   assert.equal(JSON.parse(saved.get('album.project.json').toString()).title,data.title);
+  assert.equal(JSON.parse(saved.get('album.project.json').toString()).analytics.measurementId,'G-ABC1234567');
+  assert(!saved.get('index.html').toString().includes('googletagmanager'));
+  assert(published.get('index.html').toString().includes('googletagmanager'));
   assert(JSON.parse(saved.get('album.project.json').toString()).trailer);
   for(const files of [saved,published])assert(files.get('index.html').toString().includes('property="og:image" content="https://example.com/album/'+first.path+'"'));
   const serialized={window:{}};vm.runInNewContext(published.get('album.config.js').toString(),serialized);assert.equal(serialized.window.ALBUM_CONFIG.title,data.title);assert.equal(serialized.injected,undefined);

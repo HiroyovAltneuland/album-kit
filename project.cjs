@@ -72,7 +72,7 @@ function build(root, config) {
   const output = local(root,'dist/'+name);
   fs.mkdirSync(path.join(output,'album-kit'),{recursive:true});
   for (const file of runtime) fs.copyFileSync(path.join(__dirname,file),path.join(output,'album-kit',file));
-  const html = renderHTML(fs.readFileSync(path.join(__dirname,'starter.html'),'utf8'),config);
+  const html = renderHTML(fs.readFileSync(path.join(__dirname,'starter.html'),'utf8'),config,{analytics:true});
   fs.writeFileSync(path.join(output,'index.html'),html);
   fs.copyFileSync(path.join(__dirname,'LICENSE'),path.join(output,'LICENSE'));
   const published={...config};delete published.trailer;

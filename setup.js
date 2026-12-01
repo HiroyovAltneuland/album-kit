@@ -16,6 +16,11 @@
   function validate(config, sources = {}) {
     if (!config || !/^[a-zA-Z0-9_-]+$/.test(config.id || '')) throw new Error('album.config.js: id は英数字・_・-で指定してください');
     if (typeof config.title !== 'string' || !config.title.trim()) throw new Error('アルバムの title が必要です');
+    if (config.analytics !== undefined) {
+      if (!config.analytics || typeof config.analytics !== 'object' || Array.isArray(config.analytics)) throw new Error('アクセス解析設定が不正です');
+      const id = config.analytics.measurementId;
+      if (id !== undefined && (typeof id !== 'string' || (id !== '' && !/^G-[A-Z0-9]{10}$/.test(id)))) throw new Error('GA4測定IDは G- に続く10桁の英数字で指定してください');
+    }
     if (config.ogp !== undefined) {
       if (!config.ogp || typeof config.ogp !== 'object' || Array.isArray(config.ogp)) throw new Error('OGP設定が不正です');
       for (const key of ['title','description','image','url']) if (config.ogp[key] !== undefined && typeof config.ogp[key] !== 'string') throw new Error('OGP設定は文字列で指定してください');
@@ -49,7 +54,7 @@
     if (config.font && !fonts[config.font]) throw new Error('不明な font: ' + config.font);
     return config;
   }
-  function renderHTML(html, config) {
+  function renderHTML(html, config, {analytics = false} = {}) {
     validate(config);
     const escape = value => String(value).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
     const ogp = config.ogp || {}, title = ogp.title || config.title, description = ogp.description || config.description || '';
@@ -58,7 +63,22 @@
     const tags = [['property','og:type','website'],['property','og:title',title],['property','og:description',description],['property','og:url',url],['property','og:image',image],['name','description',description],['name','twitter:card',image?'summary_large_image':'summary'],['name','twitter:title',title],['name','twitter:description',description],['name','twitter:image',image]];
     html = html.replace(/<title>[\s\S]*?<\/title>/i,()=>'<title>'+escape(config.title)+'</title>');
     const meta = tags.filter(([, ,value])=>value).map(([attribute,key,value])=>'<meta '+attribute+'="'+key+'" content="'+escape(value)+'">').join('\n');
-    return html.replace('</head>',()=>meta+'\n</head>');
+    // Only a published build may install the tag. Editable projects/previews stay offline.
+    html = html.replace(/<!-- album-kit:analytics -->[\s\S]*?<!-- \/album-kit:analytics -->\n?/g, '');
+    const id = config.analytics?.measurementId;
+    const tag = analytics && id ? `<!-- album-kit:analytics -->
+<script>
+document.addEventListener('DOMContentLoaded',function(){
+ if(window.ALBUM_PREVIEW||window.ALBUM_STUDIO||!/^https?:$/.test(location.protocol)||/^(localhost|127\\.[\\d.]+|\\[::1\\])$/.test(location.hostname)||location.hostname.endsWith('.localhost'))return;
+ window.dataLayer=window.dataLayer||[];
+ function gtag(){window.dataLayer.push(arguments);}
+ gtag('js',new Date());gtag('config','${id}');
+ window.AlbumAnalytics=function(name,params){gtag('event',name,Object.assign({send_to:'${id}'},params));};
+ var script=document.createElement('script');script.async=true;script.src='https://www.googletagmanager.com/gtag/js?id=${id}';document.head.append(script);
+});
+</script>
+<!-- /album-kit:analytics -->\n` : '';
+    return html.replace('</head>',()=>meta+'\n'+tag+'</head>');
   }
   root.AlbumKit = { palettes, fonts, validate, renderHTML };
   if (typeof module !== 'undefined') module.exports = root.AlbumKit;

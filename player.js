@@ -102,6 +102,12 @@
     updateSeek();
   });
   const musicFiles = config.tracks.map(track => track.file);
+  function measure(name, params) {
+    if (!root.ALBUM_PREVIEW && !root.ALBUM_STUDIO && typeof root.AlbumAnalytics === 'function') root.AlbumAnalytics(name, params);
+  }
+  audio.addEventListener('playing', () => {
+    if (track) measure('album_music_play', {track_number:musicFiles.indexOf(track)+1,play_context:current>=0?'chapter':'menu'});
+  });
   function musicStatus() {
     $('music-status').textContent = '再生中：' + (config.tracks.find(item => item.file === track)?.title || track);
   }
@@ -368,6 +374,7 @@
     // Chapter entry is a musical cue, even when the previous track is identical.
     playTrack(null);
     current = index; page = Math.max(0, Math.min(chapters[index].pages.length - 1, Number.isInteger(requestedPage) ? requestedPage : 0));
+    measure('album_chapter_start', {chapter_number:index+1});
     $('menu').hidden = true; $('reader').hidden = false; $('menu-button').hidden = false;
     $('game').classList.add('playing'); render(); $('reader').setAttribute('tabindex','-1'); $('reader').focus();
   }

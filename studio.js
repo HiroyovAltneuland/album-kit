@@ -98,6 +98,8 @@ function render() {
     field(share,'OGPタイトル',ogp.title,v=>ogp.title=v,{hint:'未指定は作品タイトル'});
     field(share,'OGP説明文',ogp.description,v=>ogp.description=v,{type:'textarea',hint:'未指定は紹介文'});
     imageField(share,'OGP画像',ogp,'image');
+    const analytics = config.analytics ||= {};
+    field(share,'GA4 測定ID（アクセス解析・任意）',analytics.measurementId,v=>analytics.measurementId=v.trim(),{hint:'例：G-XXXXXXXXXX。空欄なら無効。公開用ビルドだけでページ閲覧・章の開始・音楽の再生を計測します。制作室・プレビュー・localhostでは送信しません'});
     share.append(element('p',{class:'hint'},'画像未指定はジャケット画像。推奨1200×630pxのPNG/JPEG。ビルドしたHTMLに埋め込むため、変更後は再ビルド・再アップロードしてください。'));root.append(share);
   }
   if(tab==='tracks') {
