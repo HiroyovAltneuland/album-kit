@@ -13,9 +13,17 @@ const trackedHTML=renderHTML('<head></head>',analyticsConfig,{analytics:true});
 assert(trackedHTML.includes('G-ABC1234567'));
 const tagCode=trackedHTML.match(/<!-- album-kit:analytics -->\s*<script>([\s\S]*?)<\/script>/)[1];
 for(const [protocol,hostname,preview,studio,expected] of [['https:','example.com',false,false,1],['file:','',false,false,0],['http:','localhost',false,false,0],['http:','127.0.0.1',false,false,0],['http:','[::1]',false,false,0],['https:','example.com',true,false,0],['https:','example.com',false,true,0]]){
- const requests=[],win={ALBUM_PREVIEW:preview,ALBUM_STUDIO:studio};let ready;
- vm.runInNewContext(tagCode,{window:win,location:{protocol,hostname},document:{addEventListener(k,fn){ready=fn;},createElement(){return {};},head:{append(node){requests.push(node.src);}}}});ready();
- assert.equal(requests.length,expected);if(expected){assert.equal(win.dataLayer[1][0],'config');win.AlbumAnalytics('album_chapter_start',{chapter_number:1});assert.equal(win.dataLayer[2][1],'album_chapter_start');}
+ const requests=[],nodes=[],saved=new Map(),win={ALBUM_PREVIEW:preview,ALBUM_STUDIO:studio,addEventListener(){}};let ready,reloads=0;
+ const make=()=>({children:[],handlers:{},append(...items){this.children.push(...items);},setAttribute(){},addEventListener(k,fn){this.handlers[k]=fn;},focus(){}});
+ vm.runInNewContext(tagCode,{window:win,navigator:{language:'en'},localStorage:{getItem:k=>saved.get(k)||null,setItem:(k,v)=>saved.set(k,v)},location:{protocol,hostname,pathname:'/album/',reload(){reloads++;}},document:{addEventListener(k,fn){ready=fn;},createElement:make,body:{append(...items){nodes.push(...items);}},head:{append(node){requests.push(node.src);}}}});ready();
+ assert.equal(requests.length,0,'No Google request before consent');
+ if(expected){
+  const banner=nodes[0],buttons=banner.children.at(-1).children;assert.equal(banner.hidden,false);
+  buttons[1].handlers.click();assert.equal(requests.length,0);assert.equal(banner.hidden,true);
+  nodes[1].handlers.click();buttons[0].handlers.click();assert.equal(requests.length,1);
+  assert.equal(win.dataLayer[3][0],'config');win.AlbumAnalytics('album_chapter_start',{chapter_number:1});assert.equal(win.dataLayer[4][1],'album_chapter_start');
+  nodes[1].handlers.click();buttons[1].handlers.click();assert.equal(win['ga-disable-G-ABC1234567'],true);assert.equal(win.AlbumAnalytics,undefined);assert.equal(reloads,1);
+ }else assert.equal(nodes.length,0);
 }
 assert(sharedHTML.includes('content="https://example.com/music/image/share%20photo.jpg"'));
 assert(sharedHTML.includes('content="A &quot;quote&quot; &lt;script&gt;"'));

@@ -20,6 +20,10 @@
       if (!config.analytics || typeof config.analytics !== 'object' || Array.isArray(config.analytics)) throw new Error('アクセス解析設定が不正です');
       const id = config.analytics.measurementId;
       if (id !== undefined && (typeof id !== 'string' || (id !== '' && !/^G-[A-Z0-9]{10}$/.test(id)))) throw new Error('GA4測定IDは G- に続く10桁の英数字で指定してください');
+      if (config.analytics.privacyUrl) {
+        let url; try { url = new URL(config.analytics.privacyUrl); } catch (_) { throw new Error('プライバシーポリシーURLはHTTP(S)で指定してください'); }
+        if (!['http:','https:'].includes(url.protocol) || url.username || url.password) throw new Error('プライバシーポリシーURLは認証情報のないHTTP(S)で指定してください');
+      }
     }
     if (config.ogp !== undefined) {
       if (!config.ogp || typeof config.ogp !== 'object' || Array.isArray(config.ogp)) throw new Error('OGP設定が不正です');
@@ -54,6 +58,71 @@
     if (config.font && !fonts[config.font]) throw new Error('不明な font: ' + config.font);
     return config;
   }
+  // Serialized into published HTML; keep this function self-contained.
+  function consentBootstrap(id, albumId, privacyUrl) {
+    document.addEventListener('DOMContentLoaded', function () {
+      if (window.ALBUM_PREVIEW || window.ALBUM_STUDIO || !/^https?:$/.test(location.protocol) || /^(localhost|127\.[\d.]+|\[::1\])$/.test(location.hostname) || location.hostname.endsWith('.localhost')) return;
+      const key = 'album-kit-consent-v1:' + albumId + ':' + id + ':' + location.pathname;
+      const ttl = 180 * 86400000;
+      let accepted = false, loaded = false, choice = null;
+      try { const stored = JSON.parse(localStorage.getItem(key)); if (stored && ['granted','denied'].includes(stored.choice) && stored.time <= Date.now() && Date.now()-stored.time < ttl) choice = stored.choice; } catch (_) {}
+      const ja = (navigator.language || 'en').startsWith('ja');
+      const text = ja ? {
+        title:'アクセス解析への同意', description:'作品の利用状況を把握するため、Google Analytics 4を使用します。許可するとCookie等を使い、閲覧URL・端末情報・章開始・音楽再生などをGoogleへ送信します。許可しなくても作品を利用できます。',
+        allow:'解析を許可',deny:'許可しない',settings:'アクセス解析の設定',policy:'プライバシーポリシー',close:'変更せず閉じる',note:'選択はこのブラウザーに180日間保存され、ここからいつでも変更できます。許可の撤回時は計測を止めるためページを再読み込みします。'
+      } : {
+        title:'Analytics consent',description:'We use Google Analytics 4 to understand how this work is used. If you allow analytics, cookies and data such as the page URL, device information, chapter starts and music playback are sent to Google. You can use the work without allowing analytics.',
+        allow:'Allow analytics',deny:'Reject analytics',settings:'Analytics settings',policy:'Privacy policy',close:'Close without changes',note:'Your choice is saved in this browser for 180 days and can be changed here at any time. Withdrawing consent reloads the page to stop tracking.'
+      };
+      const node = (tag, content, className) => { const el=document.createElement(tag); if(content)el.textContent=content;if(className)el.className=className;return el; };
+      const banner=node('section',null,'analytics-consent');banner.setAttribute('role','region');banner.setAttribute('aria-label',text.title);
+      const heading=node('h2',text.title),description=node('p',text.description),note=node('p',text.note,'analytics-consent-note');
+      const actions=node('div',null,'analytics-consent-actions');
+      const allow=node('button',text.allow),deny=node('button',text.deny),close=node('button',text.close);
+      for(const button of [allow,deny,close])button.type='button';
+      actions.append(allow,deny,close);banner.append(heading,description,note);
+      if(privacyUrl){const link=node('a',text.policy);link.href=privacyUrl;link.target='_blank';link.rel='noopener noreferrer';banner.append(link);}
+      banner.append(actions);
+      const settings=node('button',text.settings,'analytics-consent-settings');settings.type='button';settings.setAttribute('aria-expanded','false');
+      function open(){banner.hidden=false;close.hidden=choice===null;settings.setAttribute('aria-expanded','true');}
+      function hide(){banner.hidden=true;settings.setAttribute('aria-expanded','false');}
+      function enable(){
+        accepted=true;window['ga-disable-'+id]=false;
+        if(loaded)return;loaded=true;
+        window.dataLayer=window.dataLayer||[];
+        function gtag(){window.dataLayer.push(arguments);}
+        gtag('consent','default',{analytics_storage:'denied',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'});
+        gtag('consent','update',{analytics_storage:'granted',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'});
+        gtag('js',new Date());gtag('config',id,{allow_google_signals:false,allow_ad_personalization_signals:false});
+        window.AlbumAnalytics=function(name,params){if(accepted)gtag('event',name,Object.assign({send_to:id},params));};
+        const script=document.createElement('script');script.async=true;script.src='https://www.googletagmanager.com/gtag/js?id='+id;document.head.append(script);
+      }
+      function choose(value){
+        choice=value;try{localStorage.setItem(key,JSON.stringify({choice:value,time:Date.now()}));}catch(_){}
+        hide();
+        if(value==='granted')enable();
+        else {
+          accepted=false;window['ga-disable-'+id]=true;window.AlbumAnalytics=undefined;
+          if(loaded){
+            // Expire the tag's identifiers at possible parent-domain/path scopes.
+            const names=['_ga','_ga_'+id.slice(2).replaceAll('-','_')];
+            const domains=['',...location.hostname.split('.').map((_,i,a)=>a.slice(i).join('.'))];
+            const paths=['/',...location.pathname.split('/').map((_,i,a)=>a.slice(0,i+1).join('/')||'/')];
+            for(const name of names)for(const domain of domains)for(const path of paths)document.cookie=name+'=; Max-Age=0; path='+path+(domain?'; domain='+domain:'');
+            location.reload();
+          }
+        }
+        settings.focus({preventScroll:true});
+      }
+      allow.addEventListener('click',()=>choose('granted'));deny.addEventListener('click',()=>choose('denied'));
+      close.addEventListener('click',()=>{hide();settings.focus({preventScroll:true});});
+      settings.addEventListener('click',()=>{open();deny.focus({preventScroll:true});});
+      document.body.append(banner,settings);
+      if(choice==='granted')enable();
+      if(choice===null)open();else hide();
+      window.addEventListener('storage',event=>{if(event.key===key&&loaded){accepted=false;window['ga-disable-'+id]=true;location.reload();}});
+    });
+  }
   function renderHTML(html, config, {analytics = false} = {}) {
     validate(config);
     const escape = value => String(value).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -67,16 +136,7 @@
     html = html.replace(/<!-- album-kit:analytics -->[\s\S]*?<!-- \/album-kit:analytics -->\n?/g, '');
     const id = config.analytics?.measurementId;
     const tag = analytics && id ? `<!-- album-kit:analytics -->
-<script>
-document.addEventListener('DOMContentLoaded',function(){
- if(window.ALBUM_PREVIEW||window.ALBUM_STUDIO||!/^https?:$/.test(location.protocol)||/^(localhost|127\\.[\\d.]+|\\[::1\\])$/.test(location.hostname)||location.hostname.endsWith('.localhost'))return;
- window.dataLayer=window.dataLayer||[];
- function gtag(){window.dataLayer.push(arguments);}
- gtag('js',new Date());gtag('config','${id}');
- window.AlbumAnalytics=function(name,params){gtag('event',name,Object.assign({send_to:'${id}'},params));};
- var script=document.createElement('script');script.async=true;script.src='https://www.googletagmanager.com/gtag/js?id=${id}';document.head.append(script);
-});
-</script>
+<script>(${consentBootstrap.toString()})(${[id,config.id,config.analytics.privacyUrl||''].map(value=>JSON.stringify(value).replace(/</g,'\u003c')).join(',')});</script>
 <!-- /album-kit:analytics -->\n` : '';
     return html.replace('</head>',()=>meta+'\n'+tag+'</head>');
   }

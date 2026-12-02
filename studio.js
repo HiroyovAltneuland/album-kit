@@ -99,7 +99,8 @@ function render() {
     field(share,'OGP説明文',ogp.description,v=>ogp.description=v,{type:'textarea',hint:'未指定は紹介文'});
     imageField(share,'OGP画像',ogp,'image');
     const analytics = config.analytics ||= {};
-    field(share,'GA4 測定ID（アクセス解析・任意）',analytics.measurementId,v=>analytics.measurementId=v.trim(),{hint:'例：G-XXXXXXXXXX。空欄なら無効。公開用ビルドだけでページ閲覧・章の開始・音楽の再生を計測します。制作室・プレビュー・localhostでは送信しません'});
+    field(share,'GA4 測定ID（アクセス解析・任意）',analytics.measurementId,v=>analytics.measurementId=v.trim(),{hint:'例：G-XXXXXXXXXX。入力すると全地域で同意バナーも自動で有効になります。許可されるまでGoogleへ通信しません。制作室・プレビュー・localhostでは無効です'});
+    field(share,'プライバシーポリシーURL',analytics.privacyUrl,v=>analytics.privacyUrl=v.trim(),{hint:'公開者のプライバシー説明ページのHTTP(S) URL。同意バナーにリンクを表示します。解析設定は訪問者がいつでも変更できます'});
     share.append(element('p',{class:'hint'},'画像未指定はジャケット画像。推奨1200×630pxのPNG/JPEG。ビルドしたHTMLに埋め込むため、変更後は再ビルド・再アップロードしてください。'));root.append(share);
   }
   if(tab==='tracks') {
