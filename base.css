@@ -273,6 +273,7 @@
 .analytics-consent-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
 .analytics-consent-actions button { min-height: 44px; padding: 8px 16px; }
 .analytics-consent-settings { position: static; min-height: 44px; padding: 6px 10px; font-size: 11px; background: transparent; color: var(--muted); }
+.playing .analytics-consent-settings { display: none; }
 .reading-controls #history { position: relative; isolation: isolate; min-width: 56px; min-height: 44px; padding: 0 10px; border: 0; border-radius: 5px; background: transparent; color: var(--muted); font-size: 12px; line-height: 1.4; }
 .reading-controls #history::before { content: ''; position: absolute; inset: 8px 0; border: 1px solid color-mix(in srgb,var(--ink) 14%,transparent); border-radius: 5px; z-index: -1; }
 .reading-controls #history:hover::before { background: color-mix(in srgb,var(--ink) 4%,transparent); border-color: color-mix(in srgb,var(--ink) 28%,transparent); }
