@@ -83,7 +83,7 @@
       actions.append(allow,deny,close);banner.append(heading,description,note);
       if(privacyUrl){const link=node('a',text.policy);link.href=privacyUrl;link.target='_blank';link.rel='noopener noreferrer';banner.append(link);}
       banner.append(actions);
-      const settings=node('button',text.settings,'analytics-consent-settings');settings.type='button';settings.setAttribute('aria-expanded','false');
+      const settings=node('button',ja?'アクセス解析':'Analytics','analytics-consent-settings');settings.type='button';settings.setAttribute('aria-label',text.settings);settings.setAttribute('aria-expanded','false');
       function open(){banner.hidden=false;close.hidden=choice===null;settings.setAttribute('aria-expanded','true');}
       function hide(){banner.hidden=true;settings.setAttribute('aria-expanded','false');}
       function enable(){
@@ -119,7 +119,7 @@
       settings.addEventListener('click',()=>{open();deny.focus({preventScroll:true});});
       document.body.append(banner);
       const tools = document.getElementById?.('toolbar-tools');
-      (tools || document.body).append(settings);
+      if (tools) tools.prepend(settings); else document.body.append(settings);
       if(choice==='granted')enable();
       if(choice===null)open();else hide();
       window.addEventListener('storage',event=>{if(event.key===key&&loaded){accepted=false;window['ga-disable-'+id]=true;location.reload();}});
