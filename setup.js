@@ -117,7 +117,9 @@
       allow.addEventListener('click',()=>choose('granted'));deny.addEventListener('click',()=>choose('denied'));
       close.addEventListener('click',()=>{hide();settings.focus({preventScroll:true});});
       settings.addEventListener('click',()=>{open();deny.focus({preventScroll:true});});
-      document.body.append(banner,settings);
+      document.body.append(banner);
+      const tools = document.getElementById?.('toolbar-tools');
+      (tools || document.body).append(settings);
       if(choice==='granted')enable();
       if(choice===null)open();else hide();
       window.addEventListener('storage',event=>{if(event.key===key&&loaded){accepted=false;window['ga-disable-'+id]=true;location.reload();}});
