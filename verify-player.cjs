@@ -206,4 +206,19 @@ function checkHistory(){
  el('history').click();assert.deepEqual(log(),['次']);el('history-dialog').handlers.cancel({preventDefault(){}});assert.equal(el('history-dialog').open,false);el('menu-button').click();
  console.log('PASS: chapter-scoped read-only history, partial graphemes, pause/resume, BGM continuity, preview isolation, wheel boundaries, 500ms hold cancellation and release suppression.');
 }
-checkAnimations().then(()=>{checkTypewriter();checkHistory();}).catch(error=>{console.error(error);process.exitCode=1;});
+function checkHistoryScrollExit(){
+ nodes.clear();let now=1000;
+ vm.runInNewContext(fs.readFileSync(require.resolve('./player.js'),'utf8'),{...context,window:{ALBUM_CONFIG:config},Date:{now:()=>now}});
+ el('chapters').children[0].click();el('history').click();
+ const body=el('history-body');body.scrollHeight=300;body.clientHeight=100;body.scrollTop=200;
+ const wheel=deltaY=>body.handlers.wheel({deltaY,preventDefault(){}});
+ wheel(40);assert.equal(el('history-dialog').open,true);now+=20;wheel(30);assert.equal(el('history-dialog').open,true,'Same wheel burst must not close history');
+ now+=300;wheel(30);assert.equal(el('history-dialog').open,false);el('message').click();assert.equal(el('page-count').textContent,'1 / 5','Scroll exit must not advance text');
+ now+=1000;el('history').click();body.scrollTop=200;
+ const swipe=()=>{body.handlers.touchstart({touches:[{clientY:150}]});body.handlers.touchmove({touches:[{clientY:90}]});body.handlers.touchend({preventDefault(){}});};
+ swipe();assert.equal(el('history-dialog').open,true);swipe();assert.equal(el('history-dialog').open,false);
+ now+=1000;el('history').click();body.scrollTop=20;wheel(40);now+=300;wheel(40);assert.equal(el('history-dialog').open,true,'Scrolling before the end must not close history');
+ el('history-close').click();el('menu-button').click();
+ console.log('PASS: backlog end-stop then separate wheel/swipe to close, no mid-log dismissal and no page advancement.');
+}
+checkAnimations().then(()=>{checkTypewriter();checkHistory();checkHistoryScrollExit();}).catch(error=>{console.error(error);process.exitCode=1;});

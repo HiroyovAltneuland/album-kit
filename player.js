@@ -303,7 +303,46 @@
     resumeText = tick;
     tick();
   }
-  function scrollHistory() { $('history-body').scrollTop = $('history-body').scrollHeight; }
+  let historyBottomReady = false, historyWheelTime = -Infinity, historyTouch = null, historyScrollIntent = false;
+  const historyBody = $('history-body');
+  const historyAtBottom = () => historyBody.scrollTop + historyBody.clientHeight >= historyBody.scrollHeight - 2;
+  function resetHistoryScroll() { historyBottomReady = false; historyWheelTime = -Infinity; historyTouch = null; historyScrollIntent = false; }
+  function scrollHistory() { resetHistoryScroll(); historyBody.scrollTop = historyBody.scrollHeight; }
+  function closeHistoryFromScroll() {
+    suppressClickUntil = Date.now() + 900;
+    closeHistory();
+  }
+  historyBody.addEventListener('wheel', event => {
+    if (!backlogOpen || event.ctrlKey) return;
+    if (event.deltaY <= 0) { historyBottomReady = false; historyScrollIntent = false; historyWheelTime = Date.now(); return; }
+    historyScrollIntent = true;
+    const now = Date.now(), separateGesture = now - historyWheelTime > 240;
+    historyWheelTime = now;
+    if (!historyAtBottom()) { historyBottomReady = false; return; }
+    event.preventDefault();
+    if (historyBottomReady && separateGesture) closeHistoryFromScroll();
+    else historyBottomReady = true;
+  }, {passive:false});
+  historyBody.addEventListener('scroll', () => {
+    if (!historyAtBottom()) historyBottomReady = false;
+    else if (historyScrollIntent) historyBottomReady = true;
+  });
+  historyBody.addEventListener('touchstart', event => {
+    historyTouch = event.touches.length === 1 ? {y:event.touches[0].clientY,delta:0,ready:historyBottomReady && historyAtBottom()} : null;
+  }, {passive:true});
+  historyBody.addEventListener('touchmove', event => {
+    if (!historyTouch || event.touches.length !== 1) { historyTouch = null; return; }
+    historyTouch.delta = historyTouch.y - event.touches[0].clientY;
+    if (historyTouch.delta > 36) historyScrollIntent = true;
+    if (historyTouch.delta < -10) { historyBottomReady = false; historyTouch.ready = false; historyScrollIntent = false; }
+  }, {passive:true});
+  historyBody.addEventListener('touchend', event => {
+    const touch = historyTouch; historyTouch = null;
+    if (!touch || !backlogOpen || touch.delta < 36 || !historyAtBottom()) return;
+    if (touch.ready) { event.preventDefault(); closeHistoryFromScroll(); }
+    else historyBottomReady = true;
+  }, {passive:false});
+  historyBody.addEventListener('touchcancel', () => { historyTouch = null; historyBottomReady = false; });
   function openHistory() {
     if (current < 0 || backlogOpen || $('next-dialog').open) return;
     cancelHold(); closeToolbar(); rememberText();
