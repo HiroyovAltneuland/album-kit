@@ -123,6 +123,66 @@
   let completed = [];
   try { completed = JSON.parse(localStorage.getItem(storageKey) || '[]'); if (!Array.isArray(completed)) completed = []; } catch (_) {}
   const audio = new Audio(); audio.loop = false; audio.volume = .4;
+  const equalizer = $('music-equalizer');
+  const equalizerColumns = equalizer ? Array.from(equalizer.children) : [];
+  let audioContext, analyser, frequencyData, equalizerFrame = null, equalizerActive = false;
+  function prepareEqualizer() {
+    const Context = root.AudioContext || root.webkitAudioContext;
+    // Local file playback must keep working even when Web Audio disallows file origins.
+    if (!Context || root.location?.protocol === 'file:') return;
+    try {
+      if (!audioContext) {
+        audioContext = new Context();
+        analyser = audioContext.createAnalyser();
+        analyser.fftSize = 8192;
+        analyser.smoothingTimeConstant = .75;
+        analyser.minDecibels = -80;
+        analyser.maxDecibels = -15;
+        frequencyData = new Uint8Array(analyser.frequencyBinCount);
+        const source = audioContext.createMediaElementSource(audio);
+        // Keep the audible route independent of the visualization.
+        source.connect(audioContext.destination);
+        source.connect(analyser);
+      }
+      if (audioContext.state === 'suspended') audioContext.resume().catch(() => {});
+    } catch (_) { /* Visualization support must not prevent playback. */ }
+  }
+  function drawEqualizer() {
+    equalizerFrame = null;
+    if (!equalizerActive || !analyser || !frequencyData) return;
+    if (!document.hidden && current < 0) {
+      analyser.getByteFrequencyData(frequencyData);
+      const upper = Math.min(20000, audioContext.sampleRate / 2);
+      const binHz = audioContext.sampleRate / analyser.fftSize;
+      equalizerColumns.forEach((column, band) => {
+        // Sixteen logarithmic bands from 20 Hz to the audible/Nyquist limit.
+        const low = 20 * Math.pow(upper / 20, band / 16);
+        const high = 20 * Math.pow(upper / 20, (band + 1) / 16);
+        const first = Math.max(1, Math.ceil(low / binHz));
+        const end = Math.min(frequencyData.length, Math.max(first + 1, Math.ceil(high / binHz)));
+        let power = 0;
+        for (let bin = first; bin < end; bin++) {
+          const db = analyser.minDecibels + frequencyData[bin] / 255 * (analyser.maxDecibels - analyser.minDecibels);
+          power += Math.pow(10, db / 10);
+        }
+        const db = 10 * Math.log10(power / Math.max(1, end - first) || 1e-12);
+        const level = Math.max(0, Math.min(1, (db - analyser.minDecibels) / (analyser.maxDecibels - analyser.minDecibels)));
+        const lit = Math.ceil(level * column.children.length);
+        Array.from(column.children).forEach((square, row) => { square.style.opacity = row < lit ? '1' : '.12'; });
+      });
+    }
+    equalizerFrame = root.requestAnimationFrame(drawEqualizer);
+  }
+  function setEqualizer(active) {
+    equalizerActive = active;
+    if (equalizer) equalizer.classList.toggle('is-active', active);
+    if (equalizerFrame !== null) { root.cancelAnimationFrame(equalizerFrame); equalizerFrame = null; }
+    if (active && analyser && typeof root.requestAnimationFrame === 'function') drawEqualizer();
+    else equalizerColumns.forEach(column => Array.from(column.children).forEach(square => { square.style.opacity = '.12'; }));
+  }
+  for (const event of ['pause', 'ended', 'waiting', 'seeking', 'emptied', 'error']) {
+    audio.addEventListener(event, () => setEqualizer(false));
+  }
   audio.addEventListener('error', () => { $('music-status').textContent = '音源を読み込めませんでした。ファイルを確認してください。'; });
   let loopMusic = false;
   function formatTime(seconds) {
@@ -152,6 +212,7 @@
     if (!root.ALBUM_PREVIEW && !root.ALBUM_STUDIO && typeof root.AlbumAnalytics === 'function') root.AlbumAnalytics(name, params);
   }
   audio.addEventListener('playing', () => {
+    setEqualizer(true);
     if (track) measure('album_music_play', {track_number:musicFiles.indexOf(track)+1,play_context:current>=0?'chapter':'menu'});
   });
   function musicStatus() {
@@ -206,6 +267,7 @@
     button.addEventListener('click', () => start(index)); $('chapters').append(button);
   });
   function playTrack(next) {
+    if (next && enabled) prepareEqualizer();
     audio.loop = current >= 0 || loopMusic;
     if (next !== track) {
       audio.pause(); track = next;
@@ -495,7 +557,7 @@
     closeToolbar();
     finishScene(); sceneKey = null;
     current = -1; playTrack(null);
-    $('music-status').textContent = '';
+    $('music-status').textContent = '「▶」で選択した曲を再生します';
     $('menu').hidden = false; $('reader').hidden = true; $('menu-button').hidden = true;
     $('game').classList.remove('playing');
     $('menu-volume-slot').append(volumeControl);
