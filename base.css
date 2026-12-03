@@ -305,6 +305,10 @@
 #toolbar-scrim { position:absolute; inset:0; background:#0004; touch-action:none; }
 #toolbar-dialog { position:absolute; inset:auto auto max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left)); margin:0; padding:0; width:290px; max-width:calc(100% - 24px); max-height:calc(100% - 24px); border:1px solid color-mix(in srgb,var(--ink) 20%,transparent); border-radius:12px; overflow:auto; background:var(--bg); color:var(--ink); }
 #toolbar-dialog.menu-context { inset:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) auto auto; }
+/* Follow the centered 1100px text window instead of a distant screen edge. */
+@media (min-width:1101px) {
+  .chapter-context #toolbar-dialog { left:max(12px,calc((100% - 1100px) / 2)); }
+}
 .toolbar-dialog-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 14px; border-bottom:1px solid color-mix(in srgb,var(--ink) 15%,transparent); }
 .toolbar-dialog-heading h2 { font:500 14px var(--body-font); margin:0; }
 .toolbar-dialog-heading button { padding:4px 10px; min-height:44px; background:transparent; font-size:12px; }
