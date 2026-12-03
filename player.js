@@ -397,6 +397,23 @@
   $('history-latest').addEventListener('click', scrollHistory);
   $('history-dialog').addEventListener('cancel', event => { event.preventDefault(); closeHistory(); });
   $('history-dialog').addEventListener('close', () => { if (!$('history-dialog').open) restoreHistory(); });
+  const historyDialog = $('history-dialog');
+  let historyBackdropPress = false;
+  function outsideHistory(event) {
+    if (event.target !== historyDialog) return false;
+    const rect = historyDialog.getBoundingClientRect();
+    return event.clientX < rect.left || event.clientX > rect.right ||
+      event.clientY < rect.top || event.clientY > rect.bottom;
+  }
+  historyDialog.addEventListener('pointerdown', event => {
+    historyBackdropPress = outsideHistory(event);
+  });
+  historyDialog.addEventListener('pointercancel', () => { historyBackdropPress = false; });
+  historyDialog.addEventListener('click', event => {
+    const dismiss = historyBackdropPress && outsideHistory(event);
+    historyBackdropPress = false;
+    if (dismiss) { suppressClickUntil = Date.now() + 300; closeHistory(); }
+  });
   $('history-dialog').addEventListener('contextmenu', event => {
     event.preventDefault();
     if (event.pointerType !== 'touch' && Date.now() > suppressClickUntil) closeHistory();

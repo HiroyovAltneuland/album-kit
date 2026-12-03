@@ -223,7 +223,13 @@ function checkHistoryScrollExit(){
  body.handlers.touchstart({touches:[{clientY:150}]});body.handlers.touchmove({touches:[{clientY:90}]});body.scrollTop=200;body.handlers.scroll();body.handlers.touchend({preventDefault(){}});
  assert.equal(el('history-dialog').open,true,'Swipe arriving at end must stop first');swipe();assert.equal(el('history-dialog').open,false);
  now+=1000;el('history').click();body.scrollTop=20;wheel(40);now+=300;wheel(40);assert.equal(el('history-dialog').open,true,'Scrolling before the end must not close history');
- el('history-close').click();el('menu-button').click();
+ const dialog=el('history-dialog');dialog.getBoundingClientRect=()=>({left:100,right:600,top:100,bottom:500});
+ const inside={target:dialog,clientX:150,clientY:150},outside={target:dialog,clientX:50,clientY:150};
+ dialog.handlers.pointerdown(inside);dialog.handlers.click(inside);assert.equal(dialog.open,true,'Dialog padding stays open');
+ dialog.handlers.pointerdown(inside);dialog.handlers.click(outside);assert.equal(dialog.open,true,'Dragging outside stays open');
+ dialog.handlers.pointerdown(outside);dialog.handlers.pointercancel();dialog.handlers.click(outside);assert.equal(dialog.open,true,'Cancelled press stays open');
+ dialog.handlers.pointerdown(outside);dialog.handlers.click(outside);assert.equal(dialog.open,false,'Backdrop click closes history');
+ assert.equal(el('page-count').textContent,'1 / 5');el('menu-button').click();
  console.log('PASS: backlog end-stop then separate wheel/swipe to close, no mid-log dismissal and no page advancement.');
 }
 checkAnimations().then(()=>{checkTypewriter();checkHistory();checkHistoryScrollExit();}).catch(error=>{console.error(error);process.exitCode=1;});
