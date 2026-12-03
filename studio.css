@@ -103,3 +103,11 @@
 
 /* Trailer configuration and generated local artifacts. */
 .trailer-actions{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}#trailer-progress{width:100%;height:8px;accent-color:var(--accent)}.trailer-storyboard,.trailer-video{display:block;width:100%;height:auto;margin:16px 0;border-radius:8px}#trailer-status{overflow-wrap:anywhere}#trailer-result a{display:inline-block;padding:12px}
+
+/* Keep editing feedback brief, without moving fields or scroll containers. */
+@media (prefers-reduced-motion:no-preference) {
+  button { transition:background .16s ease-out,border-color .16s ease-out,scale .12s ease-out; }
+  button:not(:disabled):active { scale:.97; }
+  input,textarea,select { transition:border-color .16s ease-out,box-shadow .16s ease-out; }
+  details[open] > summary { transition:background .16s ease-out; }
+}
