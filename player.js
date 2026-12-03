@@ -170,9 +170,12 @@
     playTrack(following); musicStatus();
   });
   function updateSoundButton() {
-    $('sound').textContent = enabled ? 'BGM ON' : 'BGM OFF';
-    $('sound').setAttribute('aria-pressed', String(enabled));
+    const label = enabled ? 'BGMをミュート' : 'BGMのミュートを解除';
+    $('sound').setAttribute('aria-label', label); $('sound').title = label;
+    $('sound').setAttribute('aria-pressed', String(!enabled));
+    $('sound').classList.toggle('is-muted', !enabled);
   }
+  updateSoundButton();
   $('music-play').addEventListener('click', () => {
     const selected = $('music-track').value || musicFiles[0];
     if (!musicFiles.includes(selected)) return;
