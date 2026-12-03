@@ -54,6 +54,8 @@
   const config = root.ALBUM_CONFIG;
   const toolbarToggle = $('toolbar-toggle'), toolbarTools = $('toolbar-tools'), toolbarDialog = $('toolbar-dialog');
   const toolbarLayer = $('toolbar-layer');
+  const volumeControl = $('volume-control');
+  $('menu-volume-slot').append(volumeControl);
   let menuOverflow = '', gameWasInert = false;
   function positionToolbar() {
     if (!toolbarDialog.open) return;
@@ -467,6 +469,7 @@
     measure('album_chapter_start', {chapter_number:index+1});
     $('menu').hidden = true; $('reader').hidden = false; $('menu-button').hidden = false;
     $('game').classList.add('playing'); render(); $('reader').setAttribute('tabindex','-1'); $('reader').focus();
+    toolbarTools.append(volumeControl, $('history'));
     $('reader-toggle-slot').append(toolbarToggle); toolbarDialog.classList.remove('menu-context'); $('history').hidden = false;
   }
   function menu() {
@@ -478,6 +481,7 @@
     $('music-status').textContent = '';
     $('menu').hidden = false; $('reader').hidden = true; $('menu-button').hidden = true;
     $('game').classList.remove('playing');
+    $('menu-volume-slot').append(volumeControl);
     $('toolbar-home').append(toolbarToggle); toolbarDialog.classList.add('menu-context'); $('history').hidden = true;
     $('chapters').querySelectorAll('.read-mark').forEach((mark, index) => mark.textContent = completed.includes(index) ? '読了' : '読む');
   }

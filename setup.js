@@ -122,7 +122,7 @@
       close.addEventListener('click',()=>{hide();focusSettings();});
       settings.addEventListener('click',()=>{document.getElementById?.('toolbar-close')?.click();open();deny.focus({preventScroll:true});});
       document.body.append(banner);
-      const tools = document.getElementById?.('toolbar-tools');
+      const tools = document.getElementById?.('analytics-settings-slot');
       if (tools) tools.prepend(settings); else document.body.append(settings);
       if(choice==='granted')enable();
       if(choice===null)open();else hide();
@@ -159,8 +159,8 @@
     const title=document.createElement('h2');title.textContent='アクセス解析（プレビュー）';
     const text=document.createElement('p');text.textContent='GA4測定IDが設定されています。本番では同意の設定を開きます。このプレビューは配置確認用で、Googleへの通信や同意の保存は行いません。';
     const close=document.createElement('button');close.type='button';close.textContent='× 閉じる';
-    dialog.append(title,text,close);$('game').append(dialog);$('toolbar-tools').prepend(button);
-    const hide=()=>{dialog.close();$('toolbar-toggle').focus({preventScroll:true});};
+    dialog.append(title,text,close);$('game').append(dialog);$('analytics-settings-slot').append(button);
+    const hide=()=>{dialog.close();button.focus({preventScroll:true});};
     close.addEventListener('click',hide);dialog.addEventListener('cancel',event=>{event.preventDefault();hide();});
     button.addEventListener('click',()=>{$('toolbar-close').click();dialog.showModal();close.focus();});
   }
