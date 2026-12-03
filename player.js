@@ -52,18 +52,25 @@
   const $ = id => document.getElementById(id);
   const sources = root.SCENARIO_SOURCES || {};
   const config = root.ALBUM_CONFIG;
-  const toolbarToggle = $('toolbar-toggle'), toolbarTools = $('toolbar-tools');
+  const toolbarToggle = $('toolbar-toggle'), toolbarTools = $('toolbar-tools'), toolbarDialog = $('toolbar-dialog');
   function closeToolbar() {
     toolbarToggle.setAttribute('aria-expanded', 'false');
     toolbarTools.classList.remove('is-open');
+    if (toolbarDialog.open) { toolbarDialog.close(); toolbarToggle.focus({preventScroll:true}); }
   }
   toolbarToggle.addEventListener('click', () => {
     const open = toolbarToggle.getAttribute('aria-expanded') !== 'true';
     toolbarToggle.setAttribute('aria-expanded', String(open));
     toolbarTools.classList.toggle('is-open', open);
+    if (open) { toolbarDialog.showModal(); $('toolbar-close').focus(); } else closeToolbar();
   });
-  document.addEventListener('click', event => {
-    if (!event.target.closest('.toolbar')) closeToolbar();
+  $('toolbar-close').addEventListener('click', closeToolbar);
+  toolbarDialog.addEventListener('cancel', event => { event.preventDefault(); closeToolbar(); });
+  toolbarDialog.addEventListener('close', () => { if (!toolbarDialog.open) toolbarToggle.setAttribute('aria-expanded','false'); });
+  toolbarDialog.addEventListener('click', event => {
+    if (event.target !== toolbarDialog) return;
+    const rect = toolbarDialog.getBoundingClientRect();
+    if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) closeToolbar();
   });
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && toolbarToggle.getAttribute('aria-expanded') === 'true') {
@@ -377,6 +384,7 @@
     measure('album_chapter_start', {chapter_number:index+1});
     $('menu').hidden = true; $('reader').hidden = false; $('menu-button').hidden = false;
     $('game').classList.add('playing'); render(); $('reader').setAttribute('tabindex','-1'); $('reader').focus();
+    $('reader-toggle-slot').append(toolbarToggle); toolbarDialog.classList.remove('menu-context'); $('history').hidden = false;
   }
   function menu() {
     closeHistory(false); cancelHold(); history.clear();
@@ -387,10 +395,11 @@
     $('music-status').textContent = '';
     $('menu').hidden = false; $('reader').hidden = true; $('menu-button').hidden = true;
     $('game').classList.remove('playing');
+    $('toolbar-home').append(toolbarToggle); toolbarDialog.classList.add('menu-context'); $('history').hidden = true;
     $('chapters').querySelectorAll('.read-mark').forEach((mark, index) => mark.textContent = completed.includes(index) ? '読了' : '読む');
   }
   function next() {
-    if (current < 0 || backlogOpen || Date.now() < suppressClickUntil || $('next-dialog').open) return;
+    if (current < 0 || backlogOpen || toolbarDialog.open || Date.now() < suppressClickUntil || $('next-dialog').open) return;
     if (finishText) { finishText(); return; }
     if (page < chapters[current].pages.length - 1) { page++; render(); return; }
     if (!completed.includes(current)) completed.push(current);
@@ -412,7 +421,13 @@
     if (current < 0 && track) $('music-status').textContent = enabled ? '再生中' : 'BGM OFF：再生を一時停止しています';
     if (!enabled) audio.pause(); else playTrack(track);
   });
-  $('volume').addEventListener('input', event => { audio.volume = Number(event.target.value) / 100; });
+  function volumeChanged(value) {
+    audio.volume = Number(value) / 100;
+    $('volume').value = $('quick-volume').value = String(value);
+    $('quick-volume-value').textContent = value + '%';
+  }
+  $('volume').addEventListener('input', event => volumeChanged(event.target.value));
+  $('quick-volume').addEventListener('input', event => volumeChanged(event.target.value));
   // Studio can open the exact page being edited without changing the published UI.
   const previewLocation = root.ALBUM_PREVIEW_LOCATION ? new URLSearchParams(root.ALBUM_PREVIEW_LOCATION) : typeof location !== 'undefined' && root.ALBUM_PREVIEW ? new URLSearchParams(location.hash.slice(1)) : null;
   if (previewLocation && previewLocation.has('chapter')) {
@@ -420,7 +435,7 @@
     if (Number.isInteger(index) && chapters[index]) start(index, requestedPage);
   }
   document.addEventListener('keydown', event => {
-    if (current < 0 || backlogOpen || $('next-dialog').open || /^(INPUT|BUTTON|SELECT|TEXTAREA)$/.test(event.target.tagName)) return;
+    if (current < 0 || backlogOpen || toolbarDialog.open || $('next-dialog').open || /^(INPUT|BUTTON|SELECT|TEXTAREA)$/.test(event.target.tagName)) return;
     if (event.code === 'Space' || event.code === 'Enter' || event.code === 'ArrowRight') { event.preventDefault(); next(); }
     if (event.code === 'ArrowLeft') { event.preventDefault(); openHistory(); }
   });

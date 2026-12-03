@@ -57,6 +57,10 @@ el('toolbar-toggle').click();assert.equal(el('toolbar-toggle').getAttribute('ari
 el('toolbar-toggle').click();
 el('chapters').children[0].click();assert.equal(el('message').textContent,'First');assert.equal(el('game').style['--desktop-scene-position'],'center top');assert.equal(el('game').style['--scene-image'],'url("https://example.test/album/image/cover.png")');assert.equal(el('game').style['--portrait-focus'],'63.7% 50%');
 assert.equal(el('toolbar-toggle').getAttribute('aria-expanded'),'false');
+el('quick-volume').handlers.input({target:{value:'63'}});assert.equal(audio.volume,.63);assert.equal(el('volume').value,'63');
+el('volume').handlers.input({target:{value:'27'}});assert.equal(el('quick-volume').value,'27');assert.equal(el('quick-volume-value').textContent,'27%');
+el('toolbar-toggle').click();assert.equal(el('toolbar-dialog').open,true);el('next').click();assert.equal(el('message').textContent,'First');
+el('toolbar-close').click();assert.equal(el('toolbar-dialog').open,false);assert.equal(el('history').hidden,false);
 el('next').click();assert.equal(el('message').textContent,'Second');assert.equal(el('game').style['--portrait-focus'],'25% 50%');
 el('next').click();assert(el('next-dialog').open);el('yes').click();assert.equal(el('message').textContent,'End');assert.equal(el('game').style['--desktop-scene-position'],'center center');el('next').click();assert.equal(el('menu').hidden,false);
 el('music-track').value='one.mp3';el('music-play').click();audio.duration=100;audio.handlers.loadedmetadata();el('music-seek').handlers.input({target:{value:'42'}});assert.equal(audio.currentTime,42);

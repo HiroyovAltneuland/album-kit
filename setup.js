@@ -86,6 +86,10 @@
       const settings=node('button',ja?'アクセス解析':'Analytics','analytics-consent-settings');settings.type='button';settings.setAttribute('aria-label',text.settings);settings.setAttribute('aria-expanded','false');
       function open(){banner.hidden=false;close.hidden=choice===null;settings.setAttribute('aria-expanded','true');}
       function hide(){banner.hidden=true;settings.setAttribute('aria-expanded','false');}
+      function focusSettings(){
+        if(settings.getClientRects && !settings.getClientRects().length)document.getElementById?.('toolbar-toggle')?.focus({preventScroll:true});
+        else settings.focus({preventScroll:true});
+      }
       function enable(){
         accepted=true;window['ga-disable-'+id]=false;
         if(loaded)return;loaded=true;
@@ -112,11 +116,11 @@
             location.reload();
           }
         }
-        settings.focus({preventScroll:true});
+        focusSettings();
       }
       allow.addEventListener('click',()=>choose('granted'));deny.addEventListener('click',()=>choose('denied'));
-      close.addEventListener('click',()=>{hide();settings.focus({preventScroll:true});});
-      settings.addEventListener('click',()=>{open();deny.focus({preventScroll:true});});
+      close.addEventListener('click',()=>{hide();focusSettings();});
+      settings.addEventListener('click',()=>{document.getElementById?.('toolbar-dialog')?.close();open();deny.focus({preventScroll:true});});
       document.body.append(banner);
       const tools = document.getElementById?.('toolbar-tools');
       if (tools) tools.prepend(settings); else document.body.append(settings);
@@ -148,6 +152,18 @@
   const config = validate(root.ALBUM_CONFIG, root.SCENARIO_SOURCES);
   document.getElementById('album-root').innerHTML = root.ALBUM_TEMPLATE;
   const $ = id => document.getElementById(id);
+  // Match the published control's presence without loading any analytics in Studio.
+  if (root.ALBUM_PREVIEW && config.analytics?.measurementId) {
+    const button=document.createElement('button');button.type='button';button.className='analytics-consent-settings';button.textContent='アクセス解析';
+    const dialog=document.createElement('dialog');dialog.id='analytics-preview-dialog';
+    const title=document.createElement('h2');title.textContent='アクセス解析（プレビュー）';
+    const text=document.createElement('p');text.textContent='GA4測定IDが設定されています。本番では同意の設定を開きます。このプレビューは配置確認用で、Googleへの通信や同意の保存は行いません。';
+    const close=document.createElement('button');close.type='button';close.textContent='× 閉じる';
+    dialog.append(title,text,close);$('game').append(dialog);$('toolbar-tools').prepend(button);
+    const hide=()=>{dialog.close();$('toolbar-toggle').focus({preventScroll:true});};
+    close.addEventListener('click',hide);dialog.addEventListener('cancel',event=>{event.preventDefault();hide();});
+    button.addEventListener('click',()=>{$('toolbar-dialog').close();$('toolbar-toggle').setAttribute('aria-expanded','false');dialog.showModal();close.focus();});
+  }
   document.title = config.title;
   $('title').textContent = config.title;
   document.querySelector('.brand').textContent = config.brand || config.title;
