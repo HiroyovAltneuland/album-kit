@@ -212,11 +212,16 @@ function checkHistoryScrollExit(){
  el('chapters').children[0].click();el('history').click();
  const body=el('history-body');body.scrollHeight=300;body.clientHeight=100;body.scrollTop=200;
  const wheel=deltaY=>body.handlers.wheel({deltaY,preventDefault(){}});
- wheel(40);assert.equal(el('history-dialog').open,true);now+=20;wheel(30);assert.equal(el('history-dialog').open,true,'Same wheel burst must not close history');
+ wheel(40);assert.equal(el('history-dialog').open,false,'First downward gesture closes a log that opens at its end');
+ now+=1000;el('history').click();body.scrollTop=0;wheel(40);body.scrollTop=200;body.handlers.scroll();
+ now+=20;wheel(30);assert.equal(el('history-dialog').open,true,'Same wheel burst must not close history');
  now+=300;wheel(30);assert.equal(el('history-dialog').open,false);el('message').click();assert.equal(el('page-count').textContent,'1 / 5','Scroll exit must not advance text');
  now+=1000;el('history').click();body.scrollTop=200;
  const swipe=()=>{body.handlers.touchstart({touches:[{clientY:150}]});body.handlers.touchmove({touches:[{clientY:90}]});body.handlers.touchend({preventDefault(){}});};
- swipe();assert.equal(el('history-dialog').open,true);swipe();assert.equal(el('history-dialog').open,false);
+ swipe();assert.equal(el('history-dialog').open,false,'First swipe closes when already at the end');
+ now+=1000;el('history').click();body.scrollTop=0;body.handlers.scroll();
+ body.handlers.touchstart({touches:[{clientY:150}]});body.handlers.touchmove({touches:[{clientY:90}]});body.scrollTop=200;body.handlers.scroll();body.handlers.touchend({preventDefault(){}});
+ assert.equal(el('history-dialog').open,true,'Swipe arriving at end must stop first');swipe();assert.equal(el('history-dialog').open,false);
  now+=1000;el('history').click();body.scrollTop=20;wheel(40);now+=300;wheel(40);assert.equal(el('history-dialog').open,true,'Scrolling before the end must not close history');
  el('history-close').click();el('menu-button').click();
  console.log('PASS: backlog end-stop then separate wheel/swipe to close, no mid-log dismissal and no page advancement.');

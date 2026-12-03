@@ -307,7 +307,11 @@
   const historyBody = $('history-body');
   const historyAtBottom = () => historyBody.scrollTop + historyBody.clientHeight >= historyBody.scrollHeight - 2;
   function resetHistoryScroll() { historyBottomReady = false; historyWheelTime = -Infinity; historyTouch = null; historyScrollIntent = false; }
-  function scrollHistory() { resetHistoryScroll(); historyBody.scrollTop = historyBody.scrollHeight; }
+  function scrollHistory() {
+    resetHistoryScroll(); historyBody.scrollTop = historyBody.scrollHeight;
+    // Opening at the latest entry already counts as having reached the end.
+    historyBottomReady = true;
+  }
   function closeHistoryFromScroll() {
     suppressClickUntil = Date.now() + 900;
     closeHistory();
