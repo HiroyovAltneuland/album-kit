@@ -72,6 +72,17 @@
     const rect = toolbarDialog.getBoundingClientRect();
     if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) closeToolbar();
   });
+  // iOS can retain a dialog's old hit-test coordinates across rotation.
+  // Dismiss it rather than leaving a stale interactive surface on screen.
+  if (typeof root.addEventListener === 'function') {
+    let landscape = root.innerWidth > root.innerHeight;
+    root.addEventListener('orientationchange', closeToolbar);
+    root.screen?.orientation?.addEventListener('change', closeToolbar);
+    root.addEventListener('resize', () => {
+      const next = root.innerWidth > root.innerHeight;
+      if (next !== landscape) { landscape = next; closeToolbar(); }
+    });
+  }
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && toolbarToggle.getAttribute('aria-expanded') === 'true') {
       closeToolbar(); toolbarToggle.focus();
@@ -423,11 +434,9 @@
   });
   function volumeChanged(value) {
     audio.volume = Number(value) / 100;
-    $('volume').value = $('quick-volume').value = String(value);
-    $('quick-volume-value').textContent = value + '%';
+    $('volume').value = String(value);
   }
   $('volume').addEventListener('input', event => volumeChanged(event.target.value));
-  $('quick-volume').addEventListener('input', event => volumeChanged(event.target.value));
   // Studio can open the exact page being edited without changing the published UI.
   const previewLocation = root.ALBUM_PREVIEW_LOCATION ? new URLSearchParams(root.ALBUM_PREVIEW_LOCATION) : typeof location !== 'undefined' && root.ALBUM_PREVIEW ? new URLSearchParams(location.hash.slice(1)) : null;
   if (previewLocation && previewLocation.has('chapter')) {

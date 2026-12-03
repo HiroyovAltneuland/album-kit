@@ -49,7 +49,8 @@ const config={id:'test',title:'Album',audioBase:'mp3/',imageBase:'image/',tracks
 validate(config);
 validate({...config,chapterUnit:'幕'});validate({...config,chapterUnit:''});
 assert.throws(()=>validate({...config,chapterUnit:7}),/文字列/);
-const context={window:{ALBUM_CONFIG:config},URL,Audio,document:{baseURI:'https://example.test/album/index.html',getElementById:el,createElement:()=>new Element(),addEventListener(){}},localStorage:{getItem(){return null;},setItem(){}}};
+const viewportHandlers={};
+const context={window:{ALBUM_CONFIG:config,innerWidth:390,innerHeight:844,addEventListener(k,fn){viewportHandlers[k]=fn;}},URL,Audio,document:{baseURI:'https://example.test/album/index.html',getElementById:el,createElement:()=>new Element(),addEventListener(){}},localStorage:{getItem(){return null;},setItem(){}}};
 vm.runInNewContext(fs.readFileSync(require.resolve('./player.js'),'utf8'),context);
 assert.equal(el('chapters').children.length,2);
 el('toolbar-toggle').click();assert.equal(el('toolbar-toggle').getAttribute('aria-expanded'),'true');
@@ -57,8 +58,9 @@ el('toolbar-toggle').click();assert.equal(el('toolbar-toggle').getAttribute('ari
 el('toolbar-toggle').click();
 el('chapters').children[0].click();assert.equal(el('message').textContent,'First');assert.equal(el('game').style['--desktop-scene-position'],'center top');assert.equal(el('game').style['--scene-image'],'url("https://example.test/album/image/cover.png")');assert.equal(el('game').style['--portrait-focus'],'63.7% 50%');
 assert.equal(el('toolbar-toggle').getAttribute('aria-expanded'),'false');
-el('quick-volume').handlers.input({target:{value:'63'}});assert.equal(audio.volume,.63);assert.equal(el('volume').value,'63');
-el('volume').handlers.input({target:{value:'27'}});assert.equal(el('quick-volume').value,'27');assert.equal(el('quick-volume-value').textContent,'27%');
+el('volume').handlers.input({target:{value:'27'}});assert.equal(audio.volume,.27);
+el('toolbar-toggle').click();context.window.innerWidth=844;context.window.innerHeight=390;viewportHandlers.resize();assert.equal(el('toolbar-dialog').open,false);
+el('toolbar-toggle').click();viewportHandlers.orientationchange();assert.equal(el('toolbar-dialog').open,false);
 el('toolbar-toggle').click();assert.equal(el('toolbar-dialog').open,true);el('next').click();assert.equal(el('message').textContent,'First');
 el('toolbar-close').click();assert.equal(el('toolbar-dialog').open,false);assert.equal(el('history').hidden,false);
 el('next').click();assert.equal(el('message').textContent,'Second');assert.equal(el('game').style['--portrait-focus'],'25% 50%');
