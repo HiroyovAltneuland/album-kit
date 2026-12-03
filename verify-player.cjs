@@ -62,7 +62,13 @@ el('volume').handlers.input({target:{value:'27'}});assert.equal(audio.volume,.27
 el('toolbar-toggle').click();context.window.innerWidth=844;context.window.innerHeight=390;viewportHandlers.resize();assert.equal(el('toolbar-dialog').open,false);
 el('toolbar-toggle').click();viewportHandlers.orientationchange();assert.equal(el('toolbar-dialog').open,false);
 el('toolbar-toggle').click();assert.equal(el('toolbar-dialog').open,true);el('next').click();assert.equal(el('message').textContent,'First');
+assert.equal(el('toolbar-layer').hidden,false);assert.equal(el('game').inert,true);
+context.window.visualViewport={width:700,height:300,pageTop:123,pageLeft:4};
+context.window.innerWidth=700;context.window.innerHeight=300;viewportHandlers.resize();
+assert.equal(el('toolbar-layer').style.top,'123px');assert.equal(el('toolbar-layer').style.left,'4px');assert.equal(el('toolbar-layer').style.height,'300px');
 el('toolbar-close').click();assert.equal(el('toolbar-dialog').open,false);assert.equal(el('history').hidden,false);
+assert.equal(el('toolbar-layer').hidden,true);assert.equal(el('game').inert,false);
+el('toolbar-toggle').click();el('toolbar-scrim').click();assert.equal(el('toolbar-dialog').open,false);
 el('next').click();assert.equal(el('message').textContent,'Second');assert.equal(el('game').style['--portrait-focus'],'25% 50%');
 el('next').click();assert(el('next-dialog').open);el('yes').click();assert.equal(el('message').textContent,'End');assert.equal(el('game').style['--desktop-scene-position'],'center center');el('next').click();assert.equal(el('menu').hidden,false);
 el('music-track').value='one.mp3';el('music-play').click();audio.duration=100;audio.handlers.loadedmetadata();el('music-seek').handlers.input({target:{value:'42'}});assert.equal(audio.currentTime,42);

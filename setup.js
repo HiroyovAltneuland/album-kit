@@ -120,7 +120,7 @@
       }
       allow.addEventListener('click',()=>choose('granted'));deny.addEventListener('click',()=>choose('denied'));
       close.addEventListener('click',()=>{hide();focusSettings();});
-      settings.addEventListener('click',()=>{document.getElementById?.('toolbar-dialog')?.close();open();deny.focus({preventScroll:true});});
+      settings.addEventListener('click',()=>{document.getElementById?.('toolbar-close')?.click();open();deny.focus({preventScroll:true});});
       document.body.append(banner);
       const tools = document.getElementById?.('toolbar-tools');
       if (tools) tools.prepend(settings); else document.body.append(settings);
@@ -162,7 +162,7 @@
     dialog.append(title,text,close);$('game').append(dialog);$('toolbar-tools').prepend(button);
     const hide=()=>{dialog.close();$('toolbar-toggle').focus({preventScroll:true});};
     close.addEventListener('click',hide);dialog.addEventListener('cancel',event=>{event.preventDefault();hide();});
-    button.addEventListener('click',()=>{$('toolbar-dialog').close();$('toolbar-toggle').setAttribute('aria-expanded','false');dialog.showModal();close.focus();});
+    button.addEventListener('click',()=>{$('toolbar-close').click();dialog.showModal();close.focus();});
   }
   document.title = config.title;
   $('title').textContent = config.title;

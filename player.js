@@ -53,27 +53,43 @@
   const sources = root.SCENARIO_SOURCES || {};
   const config = root.ALBUM_CONFIG;
   const toolbarToggle = $('toolbar-toggle'), toolbarTools = $('toolbar-tools'), toolbarDialog = $('toolbar-dialog');
+  const toolbarLayer = $('toolbar-layer');
+  let menuOverflow = '', gameWasInert = false;
+  function positionToolbar() {
+    if (!toolbarDialog.open) return;
+    const viewport = root.visualViewport;
+    Object.assign(toolbarLayer.style, {
+      left:(viewport?.pageLeft ?? root.scrollX ?? 0)+'px',
+      top:(viewport?.pageTop ?? root.scrollY ?? 0)+'px',
+      width:(viewport?.width ?? root.innerWidth ?? 390)+'px',
+      height:(viewport?.height ?? root.innerHeight ?? 844)+'px'
+    });
+  }
   function closeToolbar() {
     toolbarToggle.setAttribute('aria-expanded', 'false');
     toolbarTools.classList.remove('is-open');
-    if (toolbarDialog.open) { toolbarDialog.close(); toolbarToggle.focus({preventScroll:true}); }
+    if (toolbarDialog.open) {
+      toolbarDialog.open = false; toolbarLayer.hidden = true;
+      $('game').inert = gameWasInert;
+      if (document.documentElement) document.documentElement.style.overflow = menuOverflow;
+      toolbarToggle.focus({preventScroll:true});
+    }
   }
   toolbarToggle.addEventListener('click', () => {
     const open = toolbarToggle.getAttribute('aria-expanded') !== 'true';
     toolbarToggle.setAttribute('aria-expanded', String(open));
     toolbarTools.classList.toggle('is-open', open);
-    if (open) { toolbarDialog.showModal(); $('toolbar-close').focus(); } else closeToolbar();
+    if (open) {
+      toolbarDialog.open = true; toolbarLayer.hidden = false;
+      toolbarLayer.classList.toggle('chapter-context', current >= 0);
+      gameWasInert = Boolean($('game').inert); $('game').inert = true;
+      if (document.documentElement) { menuOverflow = document.documentElement.style.overflow; document.documentElement.style.overflow = 'hidden'; }
+      positionToolbar(); $('toolbar-close').focus();
+    } else closeToolbar();
   });
   $('toolbar-close').addEventListener('click', closeToolbar);
-  toolbarDialog.addEventListener('cancel', event => { event.preventDefault(); closeToolbar(); });
-  toolbarDialog.addEventListener('close', () => { if (!toolbarDialog.open) toolbarToggle.setAttribute('aria-expanded','false'); });
-  toolbarDialog.addEventListener('click', event => {
-    if (event.target !== toolbarDialog) return;
-    const rect = toolbarDialog.getBoundingClientRect();
-    if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) closeToolbar();
-  });
-  // iOS can retain a dialog's old hit-test coordinates across rotation.
-  // Dismiss it rather than leaving a stale interactive surface on screen.
+  $('toolbar-scrim').addEventListener('click', closeToolbar);
+  // Avoid native dialog/top-layer and fixed-position hit testing on iOS.
   if (typeof root.addEventListener === 'function') {
     let landscape = root.innerWidth > root.innerHeight;
     root.addEventListener('orientationchange', closeToolbar);
@@ -81,11 +97,21 @@
     root.addEventListener('resize', () => {
       const next = root.innerWidth > root.innerHeight;
       if (next !== landscape) { landscape = next; closeToolbar(); }
+      else positionToolbar();
     });
+    root.addEventListener('scroll', positionToolbar, {passive:true});
+    root.visualViewport?.addEventListener('resize', positionToolbar);
+    root.visualViewport?.addEventListener('scroll', positionToolbar);
   }
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && toolbarToggle.getAttribute('aria-expanded') === 'true') {
       closeToolbar(); toolbarToggle.focus();
+    }
+    if (event.key === 'Tab' && toolbarDialog.open) {
+      const controls = Array.from(toolbarDialog.querySelectorAll('button,input,select,a[href],[tabindex="0"]')).filter(node=>!node.disabled && !node.hidden && node.getClientRects().length);
+      if (!controls.length) { event.preventDefault(); toolbarDialog.focus(); return; }
+      if (event.shiftKey && document.activeElement === controls[0]) { event.preventDefault(); controls.at(-1).focus(); }
+      else if (!event.shiftKey && document.activeElement === controls.at(-1)) { event.preventDefault(); controls[0].focus(); }
     }
   });
   const chapters = config.chapters.map(chapter => ({ ...chapter, pages: chapter.pages || parseScenario(sources[chapter.file] || '', config.speakers) }));
